@@ -127,9 +127,10 @@ def link_path(alert: dict, *, admin: bool) -> str:
     /app pages (they bounce to the Customers tab), so those link into /admin."""
     if alert["kind"] == rules.VRM_LINK_BROKEN:
         return "/admin/vrm-fleet" if admin else "/app/sites"
+    # "#alerts" opens the site page on its alert history, where this alert is listed.
     if admin:
-        return f"/admin/fleet/{alert.get('site_id')}"
-    return f"/app/dashboard/{alert.get('site_id')}"
+        return f"/admin/fleet/{alert.get('site_id')}#alerts"
+    return f"/app/dashboard/{alert.get('site_id')}#alerts"
 
 
 def describe(alert: dict, *, resolved: bool, site_name: str, tz_name: str | None,

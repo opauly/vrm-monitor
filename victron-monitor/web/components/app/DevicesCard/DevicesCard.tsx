@@ -1,6 +1,8 @@
+import { describeAlert } from '@/lib/alertText';
 import { deviceName, deviceNote, fill } from '@/lib/deviceText';
 import { t, type Lang, type StringKey } from '@/lib/i18n/strings';
-import type { SiteAlarmPattern, SiteDevice } from '@/lib/server/db';
+import type { AlertWithSite, SiteAlarmPattern, SiteDevice } from '@/lib/server/db';
+import { CardTabs } from './CardTabs';
 import styles from './DevicesCard.module.css';
 
 // "Equipment" on a site page: one table, one row per battery / inverter / solar charger,
@@ -8,6 +10,10 @@ import styles from './DevicesCard.module.css';
 // (victron/devices.py); this only shows the result — a dot, one current figure, and a note
 // that appears only when something is odd. No devices stored (the SQL not run, or a site VRM
 // reports nothing for) renders nothing.
+//
+// With `alerts` (the site pages pass them) the card has a second tab: this site's alerts, ongoing
+// and from the last 30 days — when each started, what it said, and how long it lasted. An alert's
+// push and email link to "#alerts", which opens that tab.
 
 function nowText(lang: Lang, device: SiteDevice): string {
   const m = device.metrics;
@@ -48,17 +54,88 @@ function patternSub(lang: Lang, p: SiteAlarmPattern, timeZone: string | null | u
     .join(' · ');
 }
 
-export function DevicesCard({ lang, devices, patterns = [], timeZone }: { lang: Lang; devices: SiteDevice[]; patterns?: SiteAlarmPattern[]; timeZone?: string | null }) {
-  if (devices.length === 0 && patterns.length === 0) return null;
+function durationText(ms: number): string {
+  const minutes = Math.max(1, Math.round(ms / 60000));
+  if (minutes < 60) return `${minutes} min`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 48) return minutes % 60 ? `${hours} h ${minutes % 60} min` : `${hours} h`;
+  const days = Math.floor(hours / 24);
+  return hours % 24 ? `${days} d ${hours % 24} h` : `${days} d`;
+}
+
+/** From `start` to `end`, or to now while the alert is still going. */
+function elapsed(start: string, end: string | null): number {
+  return (end ? new Date(end).getTime() : Date.now()) - new Date(start).getTime();
+}
+
+function whenText(lang: Lang, iso: string, timeZone: string | null | undefined): string {
+  return new Date(iso).toLocaleString(lang === 'es' ? 'es-ES' : 'en-US', {
+    month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false, timeZone: timeZone || undefined,
+  });
+}
+
+function AlertsTable({ lang, alerts, timeZone }: { lang: Lang; alerts: AlertWithSite[]; timeZone?: string | null }) {
+  if (alerts.length === 0) return <p className={styles.empty}>{t(lang, 'site_alerts_none')}</p>;
+  return (
+    <div className={styles.scroll}>
+      <table className={styles.table}>
+        <thead>
+          <tr>
+            <th aria-hidden="true" />
+            <th>{t(lang, 'site_alerts_col_when')}</th>
+            <th>{t(lang, 'site_alerts_col_what')}</th>
+            <th>{t(lang, 'site_alerts_col_status')}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {alerts.map((a) => {
+            const open = a.status === 'open';
+            const lasted = durationText(elapsed(a.opened_at, open ? null : a.resolved_at));
+            const dot = open ? (a.severity === 'critical' ? 'bad' : 'warn') : 'ok';
+            return (
+              <tr key={a.id}>
+                <td className={styles.dotCell}>
+                  <span className={`${styles.dot} ${styles[`dot_${dot}`]}`} aria-hidden="true" />
+                </td>
+                <td className={styles.now}>{whenText(lang, a.opened_at, timeZone)}</td>
+                <td>
+                  <span className={styles.name}>{t(lang, `alerts_kind_${a.kind}` as StringKey)}</span>
+                  <span className={styles.alertBody}>{describeAlert(lang, a).body}</span>
+                </td>
+                <td className={styles.status}>
+                  <span className={open ? (a.severity === 'critical' ? styles.statusCritical : styles.statusOpen) : undefined}>{t(lang, open ? 'site_alerts_status_open' : 'site_alerts_status_resolved')}</span>
+                  {' · '}
+                  {fill(t(lang, open ? 'site_alerts_so_far' : 'site_alerts_lasted'), { duration: lasted })}
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+export function DevicesCard({
+  lang,
+  devices,
+  patterns = [],
+  alerts,
+  timeZone,
+}: {
+  lang: Lang;
+  devices: SiteDevice[];
+  patterns?: SiteAlarmPattern[];
+  alerts?: AlertWithSite[];
+  timeZone?: string | null;
+}) {
+  if (devices.length === 0 && patterns.length === 0 && !alerts?.length) return null;
   const attention = devices.filter((d) => d.status !== 'ok').length;
   const summary = attention === 0 ? t(lang, 'devices_summary_ok') : attention === 1 ? t(lang, 'devices_summary_one') : fill(t(lang, 'devices_summary_many'), { n: attention });
+  const summaryEl = devices.length > 0 && <div className={`${styles.summary} ${attention > 0 ? styles.summaryWarn : ''}`}>{summary}</div>;
 
-  return (
-    <section className={styles.card}>
-      <div className={styles.head}>
-        <div className={styles.title}>{t(lang, 'devices_title')}</div>
-        {devices.length > 0 && <div className={`${styles.summary} ${attention > 0 ? styles.summaryWarn : ''}`}>{summary}</div>}
-      </div>
+  const equipment = (
+    <>
       {devices.length > 0 && (
       <div className={styles.scroll}>
         <table className={styles.table}>
@@ -105,6 +182,36 @@ export function DevicesCard({ lang, devices, patterns = [], timeZone }: { lang: 
           </ul>
         </div>
       )}
+    </>
+  );
+
+  if (alerts === undefined) {
+    return (
+      <section className={styles.card}>
+        <div className={styles.head}>
+          <div className={styles.title}>{t(lang, 'devices_title')}</div>
+          {summaryEl}
+        </div>
+        {equipment}
+      </section>
+    );
+  }
+
+  const ongoing = alerts.filter((a) => a.status === 'open').length;
+  return (
+    <section className={styles.card} id="alerts">
+      <CardTabs
+        aside={summaryEl}
+        tabs={[
+          { id: 'equipment', label: t(lang, 'devices_title'), content: equipment },
+          {
+            id: 'alerts',
+            label: t(lang, 'site_alerts_tab'),
+            badge: ongoing > 0 ? fill(t(lang, 'site_alerts_ongoing'), { n: ongoing }) : alerts.length > 0 ? String(alerts.length) : undefined,
+            content: <AlertsTable lang={lang} alerts={alerts} timeZone={timeZone} />,
+          },
+        ]}
+      />
     </section>
   );
 }

@@ -61,7 +61,7 @@ export { createFeedback } from './feedback';
 export type { CreateFeedbackFields } from './feedback';
 
 export { listOpenAdminAlerts, listRecentResolvedAdminAlerts } from './adminAlerts';
-export { ALERT_KINDS, INSIGHT_KINDS, PREFERENCE_KINDS, listOpenAlerts, listRecentResolvedAlerts, countOpenAlerts, getAlertPreferences, saveAlertPreferences } from './alerts';
+export { ALERT_KINDS, INSIGHT_KINDS, PREFERENCE_KINDS, listOpenAlerts, listRecentResolvedAlerts, listSiteAlerts, countOpenAlerts, getAlertPreferences, saveAlertPreferences } from './alerts';
 
 export {
   listProperties, listAllProperties, assertOwnsProperty, createProperty, renameProperty, deleteProperty, setSiteProperty,

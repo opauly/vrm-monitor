@@ -314,7 +314,7 @@ def test_push_only_sends_a_notification_and_no_email(env, pushes):
     out = run_push()
     assert not sent and out["pushed"] == 1 and out["sent"] == 0 and row["notified_at"]
     p = pushes["payloads"][0]
-    assert p["title"] == "Low battery" and p["body"].startswith("El Encino — ") and p["url"] == "/app/dashboard/s1" and p["tag"] == f"alert-{row['id']}"
+    assert p["title"] == "Low battery" and p["body"].startswith("El Encino — ") and p["url"] == "/app/dashboard/s1#alerts" and p["tag"] == f"alert-{row['id']}"
     assert p["severity"] == "warning" and pushes["urgency"] == ["normal"]
 
 
@@ -470,7 +470,7 @@ def test_a_tap_on_an_admin_phone_opens_the_admin_site_page(env, pushes, monkeypa
     device(store, id=5, admin="me@x.com")
     alert(store)
     run_push()
-    assert pushes["payloads"][0]["url"] == "/admin/fleet/s1"          # not /app/dashboard/s1, which bounces to Customers
+    assert pushes["payloads"][0]["url"] == "/admin/fleet/s1#alerts"          # not /app/dashboard/s1, which bounces to Customers
 
 
 def test_admin_phone_vrm_link_alert_opens_installations(env, pushes, monkeypatch):
@@ -497,7 +497,7 @@ def test_a_customers_own_phone_still_opens_the_app(env, pushes):
     device(store)
     alert(store)
     run_push()
-    assert pushes["payloads"][0]["url"] == "/app/dashboard/s1"
+    assert pushes["payloads"][0]["url"] == "/app/dashboard/s1#alerts"
 
 
 def test_internal_fleet_emails_link_into_the_admin_area(env, monkeypatch):
@@ -515,7 +515,7 @@ def test_one_account_with_both_kinds_of_device_gets_the_right_link_on_each(env, 
     device(store, id=2, admin="me@x.com")        # the admin's phone
     alert(store)
     run_push()
-    assert sorted(p["url"] for p in pushes["payloads"]) == ["/admin/fleet/s1", "/app/dashboard/s1"]
+    assert sorted(p["url"] for p in pushes["payloads"]) == ["/admin/fleet/s1#alerts", "/app/dashboard/s1#alerts"]
 
 
 def test_a_device_fault_reads_as_plain_sentences_in_the_email():

@@ -101,6 +101,82 @@
   line-height: 1.45;
 }
 
+/* Equipment / Alerts tabs */
+.tabs {
+  display: flex;
+  gap: 4px;
+}
+.tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: none;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--mute);
+  cursor: pointer;
+}
+.tab:hover {
+  color: var(--paper);
+}
+.tab:focus-visible {
+  outline: 2px solid var(--signal);
+  outline-offset: 2px;
+}
+.tabActive {
+  border-color: var(--line);
+  background: var(--panel-2);
+  color: var(--paper);
+}
+.tabBadge {
+  font-size: 10px;
+  letter-spacing: 0.02em;
+  text-transform: none;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(var(--signal-rgb), 0.18);
+  color: var(--paper);
+}
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.panel[hidden] {
+  display: none;
+}
+.empty {
+  margin: 4px 0;
+  font-size: 14px;
+  color: var(--paper-dim);
+}
+.alertBody {
+  display: block;
+  margin-top: 2px;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--paper-dim);
+}
+.status {
+  color: var(--paper-dim);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.statusOpen {
+  color: var(--signal);
+  font-weight: 600;
+}
+.statusCritical {
+  color: var(--low);
+  font-weight: 600;
+}
+
 /* Alarms that keep coming back — quiet, under the table. */
 .patterns {
   border-top: 1px solid var(--line);
@@ -174,7 +250,8 @@
   .model {
     margin-left: 8px;
   }
-  .now {
+  .now,
+  .status {
     white-space: normal;
     color: var(--paper-dim);
   }

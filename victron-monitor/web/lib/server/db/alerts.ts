@@ -87,6 +87,34 @@ export async function listRecentResolvedAlerts(customerId: string, days = 14, li
   return attachSites(customerId, (data ?? []) as AlertRecord[]);
 }
 
+/** One site's alerts — ongoing ones and those opened in the last `days` — newest first, for the site page's
+ * Alerts tab. `customerId` scopes a customer's read; the admin passes null and sees the site's alerts whoever
+ * they went to, with the copies sent to more than one account shown once. */
+export async function listSiteAlerts(siteId: string, customerId: string | null, days = 30, limit = 50): Promise<AlertRecord[]> {
+  const since = new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString();
+  let query = getSupabaseAdmin()
+    .schema('vrm')
+    .from('alerts')
+    .select('id, customer_id, site_id, kind, severity, status, opened_at, resolved_at, detail')
+    .eq('site_id', siteId)
+    .or(`opened_at.gte.${since},status.eq.open`);
+  if (customerId) query = query.eq('customer_id', customerId);
+  const { data, error } = await query.order('opened_at', { ascending: false }).limit(limit * 2);
+  if (error) {
+    if (isMissingTable(error)) return [];
+    throw error;
+  }
+  const seen = new Set<string>();
+  const out: AlertRecord[] = [];
+  for (const row of (data ?? []) as AlertRecord[]) {
+    const key = `${row.kind}|${row.opened_at.slice(0, 16)}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(row);
+  }
+  return out.slice(0, limit);
+}
+
 /** Number of open alerts — the nav badge. Never throws: a badge is not worth
  * breaking a page over. */
 export async function countOpenAlerts(customerId: string): Promise<number> {
