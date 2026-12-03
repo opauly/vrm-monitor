@@ -408,6 +408,16 @@ def worst(rows: list[dict]) -> str:
     return level
 
 
+def minutes_text(minutes: float, *, spanish: bool = False) -> str:
+    """"45 minutes", "6 hours", "10 days": how long a device has been silent, in the unit a person would use."""
+    if minutes < 90:
+        return f"{round(minutes)} {'minutos' if spanish else 'minutes'}"
+    hours = round(minutes / 60)
+    if hours < 48:
+        return f"{hours} {'horas' if spanish else 'hours'}"
+    return f"{round(hours / 24)} {'días' if spanish else 'days'}"
+
+
 def describe_devices(strings: dict, detail: dict) -> str:
     """"Solar charger 2 made almost nothing (0.01 kWh) while the others made 3.9 kWh." for an
     equipment alert's `detail` — wording from `victron/email_i18n.py` (`alert_device_*`)."""
@@ -424,7 +434,10 @@ def describe_devices(strings: dict, detail: dict) -> str:
             name = strings.get(f"alert_device_name_{d.get('kind')}", str(d.get("kind") or "Device"))
         template = strings.get(f"alert_device_note_{d.get('code')}")
         if template:
-            lines.append(f"{name} {fill(template, d.get('params') or {})}")
+            params = dict(d.get("params") or {})
+            if isinstance(params.get("minutes"), (int, float)):
+                params["duration"] = minutes_text(params["minutes"], spanish=strings.get("alert_device_name_battery") == "Batería")
+            lines.append(f"{name} {fill(template, params)}")
     extra = (detail.get("count") or len(lines)) - len(lines)
     text = "; ".join(lines) or "—"
     return f"{text} (+{extra})" if extra > 0 else f"{text}."

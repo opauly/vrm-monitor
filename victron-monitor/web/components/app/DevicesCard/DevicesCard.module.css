@@ -163,18 +163,43 @@
   line-height: 1.45;
   color: var(--paper-dim);
 }
+.window {
+  font-size: 12.5px;
+  color: var(--mute);
+  margin-bottom: 2px;
+}
 .status {
   color: var(--paper-dim);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
-.statusOpen {
-  color: var(--signal);
+/* Ongoing alerts carry a coloured tag; cleared ones a quiet one, and their row is dimmed. */
+.tag {
+  display: inline-block;
+  padding: 1px 8px;
+  margin-right: 8px;
+  border-radius: 999px;
+  font-size: 12px;
   font-weight: 600;
 }
-.statusCritical {
-  color: var(--low);
-  font-weight: 600;
+.tagOngoing {
+  background: rgba(var(--signal-rgb), 0.18);
+  color: var(--signal);
+}
+.tagCritical {
+  background: var(--low);
+  color: var(--ink, #0b1d2b);
+}
+.tagCleared {
+  border: 1px solid var(--line);
+  color: var(--mute);
+  font-weight: 500;
+}
+.lasted {
+  white-space: nowrap;
+}
+.clearedRow .name {
+  color: var(--paper-dim);
 }
 
 /* Alarms that keep coming back — quiet, under the table. */
@@ -257,5 +282,11 @@
   }
   .table td:empty {
     display: none;
+  }
+  .alertsTable tr {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .alertsTable td {
+    grid-column: 1;
   }
 }

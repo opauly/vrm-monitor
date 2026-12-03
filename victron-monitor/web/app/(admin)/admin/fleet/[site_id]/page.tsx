@@ -6,7 +6,7 @@ import { getFleetSiteDetail, type SiteAnomalyRow } from '@/lib/server/db/admin';
 import { getSiteAlarmPatterns, getSiteDevices, listSiteAlerts } from '@/lib/server/db';
 import { batteryRuntime, formatHours } from '@/lib/batteryRuntime';
 import { formatDateTimeInZone } from '@/lib/dates';
-import { AiSummary, DevicesCard, ForecastPanel, PeriodProvider, SiteHealthCard } from '@/components/app';
+import { DevicesCard, Outlook, PeriodBar, PeriodProvider, SiteHealthCard } from '@/components/app';
 import { t, type Lang } from '@/lib/i18n/strings';
 import { FleetLiveSection } from '../FleetLiveSection';
 import { PeriodStatsPanel } from '../PeriodStatsPanel';
@@ -278,11 +278,27 @@ export default async function AdminFleetSitePage({ params }: { params: Promise<{
         </div>
       </div>
 
-      <AiSummary lang={lang} endpoint={`/api/admin/pipeline/insights/site?siteId=${encodeURIComponent(site.site_id)}`} />
-      <ForecastPanel lang={lang} endpoint={`/api/admin/pipeline/forecast/site?siteId=${encodeURIComponent(site.site_id)}`} />
+      <Outlook
+        lang={lang}
+        summaryEndpoint={`/api/admin/pipeline/insights/site?siteId=${encodeURIComponent(site.site_id)}`}
+        forecastEndpoint={`/api/admin/pipeline/forecast/site?siteId=${encodeURIComponent(site.site_id)}`}
+        watch={
+          site.active_anomalies.length > 0 && (
+            <ul>
+              {site.active_anomalies.map((a) => (
+                <li key={a.id}>
+                  <strong>{anomalyTypeLabel(a.anomaly_type, lang)}</strong> — {anomalyDetailSummary(a, lang)}{' '}
+                  {t(lang, 'admin_fleetsite_anomaly_since').replace('{date}', formatDateTimeInZone(a.detected_at, site.timezone, 'en-US'))}
+                </li>
+              ))}
+            </ul>
+          )
+        }
+      />
       <DevicesCard lang={lang} devices={devices} patterns={alarmPatterns} alerts={siteAlerts} timeZone={site.timezone} />
 
       <PeriodProvider siteId={site.site_id} apiBasePath="/api/admin/pipeline/vrm-fleet">
+        <PeriodBar lang={lang} />
         <FleetLiveSection
           sites={[site]}
           lang={lang}
@@ -291,27 +307,10 @@ export default async function AdminFleetSitePage({ params }: { params: Promise<{
           aside={<SiteHealthCard lang={lang} site={site} />}
           energy
         />
+        <PeriodStatsPanel week={site.week} month={site.month} lang={lang} />
       </PeriodProvider>
 
 
-      <div className={styles.gaugeCard} style={{ marginBottom: 24 }}>
-        <h2 id="insights">{t(lang, 'admin_fleetsite_anomalies_title')}</h2>
-        <div className={styles.cardSub}>{t(lang, 'admin_fleetsite_anomalies_sub')}</div>
-        {site.active_anomalies.length === 0 ? (
-          <p className={styles.sub}>{t(lang, 'admin_fleetsite_no_anomalies')}</p>
-        ) : (
-          <ul className={styles.healthNotes}>
-            {site.active_anomalies.map((a) => (
-              <li key={a.id}>
-                <strong>{anomalyTypeLabel(a.anomaly_type, lang)}</strong> — {anomalyDetailSummary(a, lang)}{' '}
-                {t(lang, 'admin_fleetsite_anomaly_since').replace('{date}', formatDateTimeInZone(a.detected_at, site.timezone, 'en-US'))}
-              </li>
-            ))}
-          </ul>
-        )}
-      </div>
-
-      <PeriodStatsPanel week={site.week} month={site.month} lang={lang} />
 
       <ShapeChart
         siteIds={[site.site_id]}

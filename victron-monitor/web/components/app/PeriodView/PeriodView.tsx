@@ -6,8 +6,8 @@ import { todayTotals, type ShapeToday, type TodayTotals } from '@/lib/todayTotal
 import styles from './PeriodView.module.css';
 
 // One Today / 7 days / 30 days choice shared by every card on a site page that
-// has something to say per period (the scores card, the Energy card): flip it
-// on one and the others follow. The cards stay server-rendered — each hands its
+// has something to say per period (the scores card, the Energy card, the period
+// figures): one switch, in a bar above them all (PeriodBar). The cards stay server-rendered — each hands its
 // per-period content to a <PeriodPane>, and this only decides which one shows.
 
 export type Period = 'today' | 'week' | 'month';
@@ -69,6 +69,17 @@ export function PeriodSwitch({ lang }: { lang: Lang }) {
           {option.label}
         </button>
       ))}
+    </div>
+  );
+}
+
+/** The site page's one Today / 7 days / 30 days choice, above everything it drives
+ * (scores, energy sources, the Energy card and the period figures below them). */
+export function PeriodBar({ lang }: { lang: Lang }) {
+  return (
+    <div className={styles.bar}>
+      <h2 className={styles.barTitle}>{t(lang, 'site_period_bar_title')}</h2>
+      <PeriodSwitch lang={lang} />
     </div>
   );
 }

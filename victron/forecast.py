@@ -17,8 +17,13 @@ How the numbers are made
   * BATTERY. Stepped hour by hour: stored energy plus solar, minus usual load,
     capped at full. That gives how long the battery would carry the usual load
     from now with no grid ("backup"), where it will stand at sunrise, and whether
-    it fills tomorrow. It deliberately assumes the grid is not helping, so it is
-    equally the answer for an outage and for an off-grid home.
+    it fills tomorrow.
+  * GRID-TIED. While the grid is up, a grid-tied battery only gives down to its
+    reserve (the GX's minimum SOC, or the site's own reserve) and the grid carries
+    the rest, so a night or a dull day never "runs it out". For those sites the
+    backup figure is a what-if ("if the grid fails now"), never a warning, and the
+    battery is stepped with that reserve as its floor. Only an off-grid home, or a
+    grid-tied one whose grid is out right now, is told its battery may not last.
 
 Everything is an ESTIMATE and is labelled as such where it is shown.
 """
@@ -207,9 +212,10 @@ def best_window(ghi: dict[str, float], date: str) -> dict | None:
 
 
 def simulate(*, start: datetime, end: datetime, energy_kwh: float, capacity_kwh: float, k: float | None,
-             ghi: dict[str, float], load_w: list[float]) -> dict:
+             ghi: dict[str, float], load_w: list[float], floor_kwh: float = 0.0) -> dict:
     """Step the battery from `start` to `end`. Returns the energy at the end and when it
-    emptied / filled, if it did."""
+    emptied / filled, if it did. `floor_kwh` = the reserve the grid holds it at (grid-tied,
+    grid up): below it the grid carries the load and the battery is never "empty"."""
     energy, empty_at, full_at, peak = energy_kwh, None, None, energy_kwh
     for hour, frac in _hour_steps(start, end):
         sun_wh = ghi.get(hour.strftime("%Y-%m-%dT%H"), 0.0)
@@ -217,6 +223,8 @@ def simulate(*, start: datetime, end: datetime, energy_kwh: float, capacity_kwh:
         use = load_w[hour.hour] / 1000 * frac
         before = energy
         energy = min(energy + pv - use, capacity_kwh)
+        if floor_kwh > 0 and energy < floor_kwh:
+            energy = max(energy, min(before, floor_kwh))   # the grid takes over at the reserve
         peak = max(peak, energy)
         if energy <= 0:
             if empty_at is None:
@@ -262,8 +270,10 @@ def usually_fills(history: list[dict], *, today: str) -> bool:
 
 def build_forecast(*, weather: dict, now: datetime, pv_history: list[dict], load_profile_w: list[float] | None,
                    soc_pct: float | None, battery_kwh: float | None, pv_kwp: float | None, system_type: str | None,
-                   export_limit_w: float | None = None) -> dict:
+                   export_limit_w: float | None = None, reserve_pct: float | None = None, grid_out: bool = False) -> dict:
     """`now` = local naive time at the site. `load_profile_w` = 24 usual-hour load figures (W).
+    `reserve_pct` = the level a grid-tied battery is held at while the grid is up (None = not known: no floor);
+    `grid_out` = a grid-tied site's grid is out right now (it then runs on its battery, like an off-grid home).
     `export_limit_w` = the most this site may send to the grid (0 = none; None = no limit or not known, see
     `export_policy`). With a limit, the solar figures are what the site can use, not what the sun could give."""
     today = now.date().isoformat()
@@ -301,9 +311,14 @@ def build_forecast(*, weather: dict, now: datetime, pv_history: list[dict], load
 
     # Battery: only with a battery, a state of charge and a usual-load profile.
     has_battery = bool(battery_kwh) and system_type != "grid_zero"
+    # Only an off-grid home, or a grid-tied one with its grid out now, depends on the battery tonight.
+    on_battery = system_type == "off_grid" or grid_out
+    result["backup_scenario"] = "now" if on_battery else "if_grid_fails"
     if has_battery and soc_pct is not None and load_profile_w and len(load_profile_w) == 24:
         capacity = float(battery_kwh)
         energy0 = max(min(soc_pct, 100.0), 0.0) / 100 * capacity
+        reserve = max(min(float(reserve_pct), 100.0), 0.0) if reserve_pct is not None and not on_battery else 0.0
+        floor = reserve / 100 * capacity
         sunrise = next((_dt(d["sunrise"]) for d in weather.get("daily", []) if _dt(d.get("sunrise")) and _dt(d["sunrise"]) > now), None)
         if k is not None:
             # Where the battery is expected to stand when each storm starts: today's sun will have topped up a battery that is low at
@@ -311,7 +326,7 @@ def build_forecast(*, weather: dict, now: datetime, pv_history: list[dict], load
             for w in result["storm_windows"]:
                 start = datetime.combine(now.date() + timedelta(days=1 if w["day"] == "tomorrow" else 0), datetime.min.time()) + timedelta(hours=int(w["from"][:2]))
                 if start > now:
-                    sim = simulate(start=now, end=start, energy_kwh=energy0, capacity_kwh=capacity, k=k, ghi=ghi, load_w=load_profile_w)
+                    sim = simulate(start=now, end=start, energy_kwh=energy0, capacity_kwh=capacity, k=k, ghi=ghi, load_w=load_profile_w, floor_kwh=floor)
                     result["storm_battery"].append({"day": w["day"], "from": w["from"], "soc_pct": _r(sim["energy_kwh"] / capacity * 100, 0)})
         if sunrise is not None:
             night = simulate(start=now, end=sunrise, energy_kwh=energy0, capacity_kwh=capacity, k=k, ghi=ghi, load_w=load_profile_w)
@@ -322,9 +337,14 @@ def build_forecast(*, weather: dict, now: datetime, pv_history: list[dict], load
                 "hours": _r(((night["empty_at"] or sunrise) - now).total_seconds() / 3600),
                 "soc_at_sunrise_pct": _r(night["energy_kwh"] / capacity * 100, 0),
             }
+            # The night as it will really go: on a grid-tied site the grid holds the battery at its reserve.
+            usual = night if floor <= 0 else simulate(start=now, end=sunrise, energy_kwh=energy0, capacity_kwh=capacity, k=k, ghi=ghi,
+                                                      load_w=load_profile_w, floor_kwh=floor)
+            result["soc_at_sunrise_pct"] = _r(usual["energy_kwh"] / capacity * 100, 0)
             sunset = next((_dt(d["sunset"]) for d in weather.get("daily", []) if _dt(d.get("sunset")) and _dt(d["sunset"]) > sunrise), None)
-            if sunset is not None and k is not None:
-                day_sim = simulate(start=sunrise, end=sunset, energy_kwh=night["energy_kwh"], capacity_kwh=capacity, k=k, ghi=ghi, load_w=load_profile_w)
+            if sunset is not None and k is not None and reserve < FULL_PCT:   # a battery held full by its reserve has nothing to say tomorrow
+                day_sim = simulate(start=sunrise, end=sunset, energy_kwh=usual["energy_kwh"], capacity_kwh=capacity, k=k, ghi=ghi,
+                                   load_w=load_profile_w, floor_kwh=floor)
                 result["tomorrow_battery"] = {
                     "full_by": day_sim["full_at"].isoformat(timespec="minutes") if day_sim["full_at"] else None,
                     "peak_pct": _r(day_sim["peak_kwh"] / capacity * 100, 0),
@@ -363,7 +383,7 @@ def build_forecast(*, weather: dict, now: datetime, pv_history: list[dict], load
         rise2, sset2 = daylight(tomorrow)
         if rise2 and sset2:
             # The battery at tomorrow's sunrise: the night simulation's figure when there was one.
-            night_end = (result.get("backup") or {}).get("soc_at_sunrise_pct")
+            night_end = result.get("soc_at_sunrise_pct")
             energy_rise = (night_end / 100 * capacity) if night_end is not None else energy_now
             cap_card(result["tomorrow"], rise2, sset2, energy_rise, 0.0)
     result["export"] = {"capped": capped, "limit_w": export_limit_w}
@@ -382,7 +402,7 @@ def advice(result: dict, *, typical: float | None, system_type: str | None = Non
             # ...and a word about the battery only when it is still expected to be low as the storm starts.
             out.append({"code": "storm_low_off_grid" if system_type == "off_grid" else "storm_low", "params": {"soc": round(expected)}})
     backup = result.get("backup")
-    if backup and not backup["reaches_sunrise"]:
+    if backup and not backup["reaches_sunrise"] and result.get("backup_scenario") == "now":   # a what-if is not advice
         out.append({"code": "backup_short", "params": {"hours": backup["hours"]}})
     solar = result["tomorrow"].get("solar")
     if solar and typical and typical >= 2:

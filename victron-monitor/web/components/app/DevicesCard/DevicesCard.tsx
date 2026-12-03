@@ -78,10 +78,10 @@ function AlertsTable({ lang, alerts, timeZone }: { lang: Lang; alerts: AlertWith
   if (alerts.length === 0) return <p className={styles.empty}>{t(lang, 'site_alerts_none')}</p>;
   return (
     <div className={styles.scroll}>
-      <table className={styles.table}>
+      <div className={styles.window}>{t(lang, 'site_alerts_window')}</div>
+      <table className={`${styles.table} ${styles.alertsTable}`}>
         <thead>
           <tr>
-            <th aria-hidden="true" />
             <th>{t(lang, 'site_alerts_col_when')}</th>
             <th>{t(lang, 'site_alerts_col_what')}</th>
             <th>{t(lang, 'site_alerts_col_status')}</th>
@@ -91,21 +91,17 @@ function AlertsTable({ lang, alerts, timeZone }: { lang: Lang; alerts: AlertWith
           {alerts.map((a) => {
             const open = a.status === 'open';
             const lasted = durationText(elapsed(a.opened_at, open ? null : a.resolved_at));
-            const dot = open ? (a.severity === 'critical' ? 'bad' : 'warn') : 'ok';
+            const tag = !open ? styles.tagCleared : a.severity === 'critical' ? styles.tagCritical : styles.tagOngoing;
             return (
-              <tr key={a.id}>
-                <td className={styles.dotCell}>
-                  <span className={`${styles.dot} ${styles[`dot_${dot}`]}`} aria-hidden="true" />
-                </td>
+              <tr key={a.id} className={open ? undefined : styles.clearedRow}>
                 <td className={styles.now}>{whenText(lang, a.opened_at, timeZone)}</td>
                 <td>
                   <span className={styles.name}>{t(lang, `alerts_kind_${a.kind}` as StringKey)}</span>
                   <span className={styles.alertBody}>{describeAlert(lang, a).body}</span>
                 </td>
                 <td className={styles.status}>
-                  <span className={open ? (a.severity === 'critical' ? styles.statusCritical : styles.statusOpen) : undefined}>{t(lang, open ? 'site_alerts_status_open' : 'site_alerts_status_resolved')}</span>
-                  {' · '}
-                  {fill(t(lang, open ? 'site_alerts_so_far' : 'site_alerts_lasted'), { duration: lasted })}
+                  <span className={`${styles.tag} ${tag}`}>{t(lang, open ? 'site_alerts_status_open' : 'site_alerts_status_resolved')}</span>
+                  <span className={styles.lasted}>{fill(t(lang, open ? 'site_alerts_so_far' : 'site_alerts_lasted'), { duration: lasted })}</span>
                 </td>
               </tr>
             );
@@ -207,7 +203,7 @@ export function DevicesCard({
           {
             id: 'alerts',
             label: t(lang, 'site_alerts_tab'),
-            badge: ongoing > 0 ? fill(t(lang, 'site_alerts_ongoing'), { n: ongoing }) : alerts.length > 0 ? String(alerts.length) : undefined,
+            badge: ongoing > 0 ? fill(t(lang, 'site_alerts_ongoing'), { n: ongoing }) : undefined,
             content: <AlertsTable lang={lang} alerts={alerts} timeZone={timeZone} />,
           },
         ]}

@@ -21,7 +21,7 @@ export { ScoreBreakdown, AggregateBreakdown } from './ScoreBreakdown/ScoreBreakd
 
 export { DataSourceDiagram } from './HelpDiagrams/DataSourceDiagram';
 export { ScoreLegend } from './HelpDiagrams/ScoreLegend';
-export { PeriodProvider, PeriodSwitch, PeriodPane } from './PeriodView/PeriodView';
+export { PeriodProvider, PeriodSwitch, PeriodPane, PeriodBar } from './PeriodView/PeriodView';
 export { EnergyCard } from './EnergyCard/EnergyCard';
 export { SiteHealthCard } from './SiteHealthCard/SiteHealthCard';
 export { AiSummary } from './AiSummary/AiSummary';
@@ -39,3 +39,4 @@ export { SiteRows } from './SiteFinder/SiteRow';
 export { Fold } from './SiteFinder/Fold';
 export { siteItems } from './SiteFinder/siteItems';
 export type { SiteItem } from './SiteFinder/siteItems';
+export { Outlook } from './Outlook/Outlook';

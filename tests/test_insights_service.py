@@ -242,3 +242,12 @@ def test_a_summary_written_for_a_page_view_never_builds_a_forecast(db, monkeypat
     calls.clear()
     svc.generate_daily(now=NOW, mode="template")         # the background job is allowed to build them
     assert calls and all(not kw.get("cached_only") for kw in calls)
+
+
+def test_the_site_summary_keeps_to_the_last_full_day_and_leaves_tomorrow_to_the_forecast():
+    from vrm_api import insights_service as svc
+    facts = {"forecast": {"storm": True, "tomorrow_pv_kwh": 7.3},
+             "observations": [{"code": "tomorrow_high_solar"}, {"code": "storm_ahead"}, {"code": "tonight_short"}, {"code": "outage_held"}]}
+    past = svc.past_only(facts)
+    assert past["forecast"] is None and [o["code"] for o in past["observations"]] == ["outage_held"]
+    assert facts["forecast"]["tomorrow_pv_kwh"] == 7.3 and len(facts["observations"]) == 4     # the fleet summaries' copy is untouched

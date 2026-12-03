@@ -139,6 +139,28 @@ def _export_limit_w(site_id: str) -> float | None:
     return float(policy["limit_w"]) if export_policy.capped(policy) and policy.get("limit_w") is not None else None
 
 
+def _reserve_pct(site: dict) -> float | None:
+    """The level a grid-tied battery is held at while the grid is up: the site's own reserve when set by hand,
+    else the GX's ESS minimum SOC (stored with the inverter by the device sweep). None when neither is known."""
+    if isinstance(site.get("reserve_soc_pct"), (int, float)):
+        return float(site["reserve_soc_pct"])
+    try:
+        rows = _t("site_devices").select("metrics").eq("site_id", site["site_id"]).eq("kind", "inverter").execute().data or []
+    except Exception:  # noqa: BLE001
+        return None
+    floors = [(r.get("metrics") or {}).get("ess_min_soc_pct") for r in rows]
+    floors = [float(f) for f in floors if isinstance(f, (int, float))]
+    return max(floors) if floors else None
+
+
+def _grid_out(site_id: str) -> bool:
+    """Is this site's grid out right now (an open grid-outage alert)?"""
+    try:
+        return bool(_t("alerts").select("id").eq("site_id", site_id).eq("kind", "grid_outage").eq("status", "open").limit(1).execute().data)
+    except Exception:  # noqa: BLE001
+        return False
+
+
 def get_forecast(site_id: str, *, now: datetime | None = None, force: bool = False, mode: str | None = None,
                  cached_only: bool = False) -> dict | None:
     """The forecast for one site. None = no such VRM site; `{"available": False, ...}` = cannot make one.
@@ -161,7 +183,7 @@ def get_forecast(site_id: str, *, now: datetime | None = None, force: bool = Fal
         if made is not None and now - made < TTL and same_day:
             return cached["result"]
 
-    sites = (_t("sites").select("site_id, customer_id, latitude, longitude, timezone, pv_kwp, battery_usable_kwh, system_type, vrm_installation_id")
+    sites = (_t("sites").select("site_id, customer_id, latitude, longitude, timezone, pv_kwp, battery_usable_kwh, system_type, vrm_installation_id, reserve_soc_pct")
              .eq("site_id", site_id).eq("source", "vrm_api").eq("active", True).execute().data or [])
     if not sites:
         return None
@@ -183,7 +205,7 @@ def get_forecast(site_id: str, *, now: datetime | None = None, force: bool = Fal
     result = forecast.build_forecast(
         weather=weather, now=_local_now(tz, now), pv_history=_history(site_id, now), load_profile_w=profile.get("load_w"),
         soc_pct=_soc(site_id, now), battery_kwh=site.get("battery_usable_kwh"), pv_kwp=site.get("pv_kwp"), system_type=site.get("system_type"),
-        export_limit_w=_export_limit_w(site_id))
+        export_limit_w=_export_limit_w(site_id), reserve_pct=_reserve_pct(site), grid_out=_grid_out(site_id))
     result = {"available": True, "generated_at": now.isoformat(), "source": "open-meteo", "timezone": tz, **result}
 
     row = {"site_id": site_id, "generated_at": now.isoformat(), "load_profile": profile or None, "result": result}

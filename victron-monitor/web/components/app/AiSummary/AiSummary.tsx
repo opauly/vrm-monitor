@@ -71,7 +71,8 @@ function Loading({ lang }: { lang: Lang }) {
   );
 }
 
-export function AiSummary({ lang, endpoint }: { lang: Lang; endpoint: string }) {
+/** `embedded`: a section of the site page's Outlook card (no card of its own; titled by its day). */
+export function AiSummary({ lang, endpoint, embedded = false }: { lang: Lang; endpoint: string; embedded?: boolean }) {
   const [state, setState] = useState<State>({ status: 'loading' });
   // The view changed (a filter was clicked): drop the old view's text at once — it is about something else now — and show this view's
   // remembered summary, or the loading line while the new one is fetched. Adjusting state during render, as React's docs recommend.
@@ -116,20 +117,22 @@ export function AiSummary({ lang, endpoint }: { lang: Lang; endpoint: string }) 
   }, [endpoint]);
 
   if (state.status === 'hidden') return null;
+  // Inside the Outlook card a part is a plain block: the site's base styles pad every <section> for the marketing pages.
+  const Box = embedded ? 'div' : 'section';
   if (state.status === 'loading') {
     return (
-      <section className={styles.card} aria-busy="true">
-        <div className={styles.label}>{t(lang, 'ai_summary_title')}</div>
+      <Box className={embedded ? styles.section : styles.card} aria-busy="true">
+        <div className={embedded ? styles.sectionLabel : styles.label}>{t(lang, embedded ? 'outlook_last_day' : 'ai_summary_title')}</div>
         <Loading lang={lang} />
-      </section>
+      </Box>
     );
   }
 
   const { insight } = state;
   return (
-    <section className={styles.card}>
-      <div className={styles.label}>
-        {t(lang, 'ai_summary_title')}
+    <Box className={embedded ? styles.section : styles.card}>
+      <div className={embedded ? styles.sectionLabel : styles.label}>
+        {embedded ? `${t(lang, 'outlook_last_day')}${insight.date ? ` (${insight.date})` : ''}` : t(lang, 'ai_summary_title')}
         {insight.source === 'ai' && <span className={styles.badge}>AI</span>}
       </div>
       <h2 className={styles.headline}>{insight.headline}</h2>
@@ -147,8 +150,8 @@ export function AiSummary({ lang, endpoint }: { lang: Lang; endpoint: string }) 
       )}
       <div className={styles.footer}>
         {t(lang, insight.source === 'ai' ? 'ai_summary_note_ai' : 'ai_summary_note_template')}
-        {insight.date ? ` · ${t(lang, 'ai_summary_day').replace('{date}', insight.date)}` : ''}
+        {insight.date && !embedded ? ` · ${t(lang, 'ai_summary_day').replace('{date}', insight.date)}` : ''}
       </div>
-    </section>
+    </Box>
   );
 }

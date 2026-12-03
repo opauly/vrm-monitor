@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { InfoTooltip } from '@/components/ui';
 import { AggregateBreakdown, ScoreBreakdown } from '@/components/app/ScoreBreakdown/ScoreBreakdown';
-import { PeriodPane, PeriodSwitch } from '@/components/app/PeriodView/PeriodView';
+import { PeriodPane } from '@/components/app/PeriodView/PeriodView';
 import { scoreBand, type PeriodScore } from '@/lib/healthBreakdown';
 import { gridScoreInfo, systemScoreInfo } from '@/lib/healthScoreInfo';
 import { t, type Lang } from '@/lib/i18n/strings';
@@ -168,9 +168,6 @@ export function SiteHealthCard({ lang, site }: { lang: Lang; site: FleetOverview
   const hasGrid = site.grid_score !== null || site.system_type !== 'off_grid';
   return (
     <div className={styles.card}>
-      <div className={styles.head}>
-        <PeriodSwitch lang={lang} />
-      </div>
       <PeriodPane period="today">
         <DayPane lang={lang} site={site} />
       </PeriodPane>

@@ -63,7 +63,24 @@
   line-height: 1.5;
   color: var(--paper-dim);
 }
+.columnTips {
+  margin-top: 6px;
+}
 .footer {
   font-size: 11.5px;
+  color: var(--mute);
+}
+
+/* Inside the site page's Outlook card: a section, not a card. */
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.sectionLabel {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
   color: var(--mute);
 }

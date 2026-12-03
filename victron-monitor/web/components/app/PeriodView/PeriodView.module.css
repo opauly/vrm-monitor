@@ -26,3 +26,25 @@
   background: rgba(var(--victron-glow-rgb), 0.18);
   color: var(--victron-glow);
 }
+
+.bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  flex-wrap: wrap;
+  margin: 4px 0 12px;
+}
+.barTitle {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--mute);
+}
+.bar .option {
+  font-size: 12px;
+  padding: 6px 14px;
+}

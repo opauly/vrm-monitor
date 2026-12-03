@@ -17,10 +17,22 @@ export function deviceName(lang: Lang, kind: string, n?: number | null, of?: num
   return kind;
 }
 
+/** "45 minutes", "6 hours", "10 days" — how long a device has been silent, in the unit a person would use. */
+export function minutesText(lang: Lang, minutes: number): string {
+  const es = lang === 'es';
+  if (minutes < 90) return `${Math.round(minutes)} ${es ? 'minutos' : 'minutes'}`;
+  const hours = Math.round(minutes / 60);
+  if (hours < 48) return `${hours} ${es ? 'horas' : 'hours'}`;
+  return `${Math.round(hours / 24)} ${es ? 'días' : 'days'}`;
+}
+
 /** The sentence for a note code, or '' for a code this version does not know. */
 export function deviceNote(lang: Lang, code: string | null | undefined, params: Params | undefined): string {
   if (!code) return '';
   const key = `devices_note_${code}` as StringKey;
   const template = t(lang, key);
-  return template === key ? '' : fill(template, params ?? {});
+  if (template === key) return '';
+  const values = { ...(params ?? {}) };
+  if (typeof values.minutes === 'number') values.duration = minutesText(lang, values.minutes);
+  return fill(template, values);
 }

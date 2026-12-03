@@ -1,17 +1,13 @@
 'use client';
 
-// This week / This month toggle for the per-site drill-down's stats panel.
-// No fetch on toggle — unlike ShapeChart's Today/7-day/30-day (real VRM API
-// calls, genuinely expensive to redo per click), both windows here are
-// cheap SQL sums already computed server-side in
-// `lib/server/db/admin.ts:getFleetOverview()` and handed down as props;
-// switching is just picking which of the two to render.
-import { useState } from 'react';
+// Battery cycles, outages, charge range and self-sufficient days on a site page, for the last
+// 7 or 30 days — whichever the page's one period switch (PeriodBar) shows; under Today it has
+// nothing of its own to add and hides. Both windows are sums already computed server-side
+// (`getFleetOverview()`), so switching is only picking which to render.
+import { usePeriod } from '@/components/app/PeriodView/PeriodView';
 import type { BatteryStress, PeriodIndicators } from '@/lib/server/db/fleetOverviewCore';
 import { t, type Lang } from '@/lib/i18n/strings';
 import styles from './[site_id]/site.module.css';
-
-type Period = 'week' | 'month';
 
 function stressLabel(stress: BatteryStress, lang: Lang): string {
   if (stress === 'high_stress') return t(lang, 'admin_fleet_stress_high');
@@ -21,33 +17,14 @@ function stressLabel(stress: BatteryStress, lang: Lang): string {
 }
 
 export function PeriodStatsPanel({ week, month, lang }: { week: PeriodIndicators; month: PeriodIndicators; lang: Lang }) {
-  const [period, setPeriod] = useState<Period>('week');
+  const period = usePeriod();
+  if (period === 'today') return null;
   const d = period === 'week' ? week : month;
 
   return (
     <div className={styles.weekCard}>
       <div className={styles.weekCardHead}>
-        <h2>{period === 'week' ? t(lang, 'admin_fleet_period_this_week') : t(lang, 'admin_fleet_period_this_month')}</h2>
-        <div className={styles.periodToggle} role="tablist">
-          <button
-            type="button"
-            className={period === 'week' ? styles.periodBtnActive : styles.periodBtn}
-            onClick={() => setPeriod('week')}
-          >
-            {t(lang, 'admin_fleet_period_week')}
-          </button>
-          <button
-            type="button"
-            className={period === 'month' ? styles.periodBtnActive : styles.periodBtn}
-            onClick={() => setPeriod('month')}
-          >
-            {t(lang, 'admin_fleet_period_month')}
-          </button>
-        </div>
-      </div>
-      <div className={styles.cardSub}>
-        {t(lang, 'admin_fleet_period_sub_1')} {period === 'week' ? '7' : '30'} {t(lang, 'admin_fleet_period_sub_2')}{' '}
-        <code>vrm.energy_daily</code> {t(lang, 'admin_fleet_period_sub_3')}
+        <h2>{t(lang, 'period_stats_title').replace('{n}', period === 'week' ? '7' : '30')}</h2>
       </div>
       <div className={styles.weekStats}>
         <div className={styles.weekStat}>

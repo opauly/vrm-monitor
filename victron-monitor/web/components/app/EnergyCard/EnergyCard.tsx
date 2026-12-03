@@ -1,6 +1,6 @@
 'use client';
 
-import { PeriodPane, PeriodSwitch, useToday } from '@/components/app/PeriodView/PeriodView';
+import { PeriodPane, useToday } from '@/components/app/PeriodView/PeriodView';
 import { t, type Lang, type StringKey } from '@/lib/i18n/strings';
 import styles from './EnergyCard.module.css';
 
@@ -108,7 +108,6 @@ export function EnergyCard({
     <div className={styles.card}>
       <div className={styles.head}>
         <div className={styles.label}>{t(lang, 'site_live_energy_title')}</div>
-        <PeriodSwitch lang={lang} />
       </div>
       <PeriodPane period="today">
         <div className={styles.note}>{t(lang, 'site_energy_sub_today')}</div>

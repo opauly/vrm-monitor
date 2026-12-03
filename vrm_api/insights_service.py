@@ -208,7 +208,10 @@ def _is_current(row: dict | None, sites: list[dict], now: datetime, *, fleet: bo
     if stored is None:
         return False                      # written before signatures existed: rewrite it once
     current = live_signatures(sites, now)
-    return stored == (current if fleet else current.get(sites[0]["site_id"], [])) if sites else True
+    if fleet:
+        return stored == current
+    # A site summary leaves the weather to the forecast section, so a storm coming or going does not make it stale.
+    return stored == [c for c in current.get(sites[0]["site_id"], []) if c != "storm"] if sites else True
 
 
 # ── cache ────────────────────────────────────────────────────────────────────
@@ -250,6 +253,17 @@ def _write(facts: dict, lang: str, scope: str, now: datetime, mode: str) -> dict
     return {**insight_ai.render_template(facts, lang, scope, today=today), "source": "template", "model": None}
 
 
+# What the site page's "Tonight & tomorrow" section already says, right under the site summary in the same card:
+# the site summary keeps to the last full day, so the two never give different figures for tomorrow.
+AHEAD_CODES = ("tomorrow_", "storm_ahead", "tonight_short")
+
+
+def past_only(facts: dict) -> dict:
+    """A site's facts without the look ahead (a copy: the fleet summaries use the same facts, forecast included)."""
+    return {**facts, "forecast": None,
+            "observations": [o for o in facts.get("observations") or [] if not o["code"].startswith(AHEAD_CODES)]}
+
+
 # ── public ───────────────────────────────────────────────────────────────────
 
 def site_summary(site_id: str, lang: str, *, now: datetime | None = None, force: bool = False, mode: str | None = None,
@@ -265,7 +279,7 @@ def site_summary(site_id: str, lang: str, *, now: datetime | None = None, force:
         return None
     if not force and _is_current(_cached("site", site_id, None, lang), sites, now, fleet=False):
         return _present(_cached("site", site_id, None, lang))
-    facts = (prefetched or site_facts_for(sites, now, build_forecasts=False))[site_id]
+    facts = past_only((prefetched or site_facts_for(sites, now, build_forecasts=False))[site_id])
     facts["live_signature"] = signature_from_facts(facts)
     return _present(_store("site", site_id, None, lang, facts, _write(facts, lang, "site", now, mode), now))
 

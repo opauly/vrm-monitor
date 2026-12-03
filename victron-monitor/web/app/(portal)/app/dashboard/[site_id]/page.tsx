@@ -7,7 +7,7 @@ import { batteryRuntime, formatHours } from '@/lib/batteryRuntime';
 import { formatDateTimeInZone } from '@/lib/dates';
 import { t } from '@/lib/i18n/strings';
 import { Panel, Button } from '@/components/ui';
-import { AiSummary, DevicesCard, ForecastPanel, PeriodProvider, SiteHealthCard } from '@/components/app';
+import { DevicesCard, Outlook, PeriodBar, PeriodProvider, SiteHealthCard } from '@/components/app';
 import { FleetLiveSection } from '../../../../(admin)/admin/fleet/FleetLiveSection';
 import { PeriodStatsPanel } from '../../../../(admin)/admin/fleet/PeriodStatsPanel';
 import { ShapeChart } from '../../../../(admin)/admin/fleet/ShapeChart';
@@ -260,11 +260,27 @@ export default async function CustomerDashboardSitePage({ params }: { params: Pr
         </div>
       </div>
 
-      <AiSummary lang={lang} endpoint={`/api/pipeline/insights/site?siteId=${encodeURIComponent(site.site_id)}`} />
-      <ForecastPanel lang={lang} endpoint={`/api/pipeline/forecast/site?siteId=${encodeURIComponent(site.site_id)}`} />
+      <Outlook
+        lang={lang}
+        summaryEndpoint={`/api/pipeline/insights/site?siteId=${encodeURIComponent(site.site_id)}`}
+        forecastEndpoint={`/api/pipeline/forecast/site?siteId=${encodeURIComponent(site.site_id)}`}
+        watch={
+          site.active_anomalies.length > 0 && (
+            <ul>
+              {site.active_anomalies.map((a) => (
+                <li key={a.id}>
+                  <strong>{anomalyTypeLabel(lang, a.anomaly_type)}</strong> — {anomalyDetailSummary(a)} (since{' '}
+                  {formatDateTimeInZone(a.detected_at, site.timezone, 'en-US')})
+                </li>
+              ))}
+            </ul>
+          )
+        }
+      />
       <DevicesCard lang={lang} devices={devices} patterns={alarmPatterns} alerts={siteAlerts} timeZone={site.timezone} />
 
       <PeriodProvider siteId={site.site_id} apiBasePath="/api/pipeline/vrm-fleet">
+        <PeriodBar lang={lang} />
         <FleetLiveSection
           sites={[site]}
           lang={lang}
@@ -273,29 +289,10 @@ export default async function CustomerDashboardSitePage({ params }: { params: Pr
           aside={<SiteHealthCard lang={lang} site={site} />}
           energy
         />
+        <PeriodStatsPanel week={site.week} month={site.month} lang={lang} />
       </PeriodProvider>
 
 
-      <div className={styles.gaugeCard} style={{ marginBottom: 24 }}>
-        <h2 id="insights">
-          {t(lang, 'dashboard_ai_insights_title')} <span className={styles.betaBadge}>{t(lang, 'dashboard_beta_badge')}</span>
-        </h2>
-        <div className={styles.cardSub}>{t(lang, 'dashboard_ai_insights_intro')}</div>
-        {site.active_anomalies.length === 0 ? (
-          <p className={styles.sub}>{t(lang, 'dashboard_no_active_anomalies')}</p>
-        ) : (
-          <ul className={styles.healthNotes}>
-            {site.active_anomalies.map((a) => (
-              <li key={a.id}>
-                <strong>{anomalyTypeLabel(lang, a.anomaly_type)}</strong> — {anomalyDetailSummary(a)} (since{' '}
-                {formatDateTimeInZone(a.detected_at, site.timezone, 'en-US')})
-              </li>
-            ))}
-          </ul>
-        )}
-      </div>
-
-      <PeriodStatsPanel week={site.week} month={site.month} lang={lang} />
 
       <ShapeChart
         siteIds={[site.site_id]}

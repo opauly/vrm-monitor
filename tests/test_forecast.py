@@ -126,7 +126,25 @@ def test_a_heavy_load_empties_it_and_says_when():
     f = run(load=1500.0)
     b = f["backup"]
     assert not b["reaches_sunrise"] and b["empty_at"] == "2026-10-09T00:20" and b["hours"] == 5.3 and b["soc_at_sunrise_pct"] == 0
-    assert any(a["code"] == "backup_short" for a in f["advice"])
+    # Grid-tied with the grid up: that is a what-if, not advice. Off-grid (or the grid out now) it is.
+    assert f["backup_scenario"] == "if_grid_fails" and not any(a["code"] == "backup_short" for a in f["advice"])
+    for kw in ({"system_type": "off_grid"}, {"grid_out": True}):
+        off = run(load=1500.0, **kw)
+        assert off["backup_scenario"] == "now" and any(a["code"] == "backup_short" for a in off["advice"])
+
+
+def test_a_grid_tied_battery_is_held_at_its_reserve_while_the_grid_is_up():
+    f = run(load=1500.0, reserve_pct=40.0)
+    assert f["backup"]["reaches_sunrise"] is False                    # the what-if still uses the whole battery
+    assert f["soc_at_sunrise_pct"] == 40                              # the real night stops at the reserve
+    dull = run(weather(peaks={"2026-10-09": 250}), load=400.0, reserve_pct=40.0)
+    assert dull["tomorrow_battery"]["peak_pct"] >= 40
+
+
+def test_a_battery_kept_full_as_backup_says_nothing_about_tomorrows_charge():
+    f = run(weather(peaks={"2026-10-09": 250}), soc=100.0, load=900.0, reserve_pct=100.0)
+    assert f["tomorrow_battery"] is None and f["soc_at_sunrise_pct"] == 100
+    assert not any(a["code"] in ("backup_short", "battery_wont_fill") for a in f["advice"])
 
 
 def test_a_site_that_never_fills_its_battery_is_not_told_so_every_day():

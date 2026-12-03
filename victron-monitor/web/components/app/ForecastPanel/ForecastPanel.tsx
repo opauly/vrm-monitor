@@ -25,7 +25,8 @@ const dateLabel = (iso: string, lang: Lang) => {
 const fill = (text: string, values: Record<string, string | number | null | undefined>) =>
   Object.entries(values).reduce((out, [k, v]) => out.replaceAll(`{${k}}`, v === null || v === undefined ? '—' : String(v)), text);
 
-export function ForecastPanel({ lang, endpoint }: { lang: Lang; endpoint: string }) {
+/** `embedded`: a section of the site page's Outlook card (no card of its own). */
+export function ForecastPanel({ lang, endpoint, embedded = false }: { lang: Lang; endpoint: string; embedded?: boolean }) {
   const [state, setState] = useState<State>({ status: 'loading' });
 
   useEffect(() => {
@@ -49,36 +50,64 @@ export function ForecastPanel({ lang, endpoint }: { lang: Lang; endpoint: string
   }, [endpoint]);
 
   if (state.status === 'hidden') return null;
+  // Inside the Outlook card a part is a plain block: the site's base styles pad every <section> for the marketing pages.
+  const Box = embedded ? 'div' : 'section';
   if (state.status === 'loading') {
     return (
-      <section className={styles.card} aria-busy="true">
-        <div className={styles.label}>{t(lang, 'forecast_title')}</div>
+      <Box className={embedded ? styles.section : styles.card} aria-busy="true">
+        <div className={embedded ? styles.sectionLabel : styles.label}>{t(lang, 'forecast_title')}</div>
         <div className={styles.muted}>{t(lang, 'forecast_loading')}</div>
-      </section>
+      </Box>
     );
   }
 
   const { forecast } = state;
   const { tomorrow, backup, tomorrow_battery: battery } = forecast;
   const solar = tomorrow.solar;
+  // Grid-tied with the grid up, the battery figure is a what-if, said plainly and never in warning colour.
+  const whatIf = forecast.backup_scenario !== 'now';
+  // Each tip sits under the column it is about, so a tip on tomorrow's sun never looks like part of tonight.
+  // A storm tip covers both, and goes under the two.
+  const TONIGHT = ['backup_short'];
+  const TOMORROW = ['low_solar_tomorrow', 'high_solar_tomorrow', 'battery_wont_fill'];
+  const tonightTips = backup ? forecast.advice.filter((a) => TONIGHT.includes(a.code)) : [];
+  const tomorrowTips = forecast.advice.filter((a) => TOMORROW.includes(a.code));
+  const general = forecast.advice.filter((a) => !tonightTips.includes(a) && !tomorrowTips.includes(a));
+  const tips = (items: typeof forecast.advice) =>
+    items.length > 0 && (
+      <ul className={`${styles.advice} ${styles.columnTips}`}>
+        {items.map((item) => (
+          <li key={item.code}>{fill(t(lang, `forecast_advice_${item.code}` as StringKey), item.params)}</li>
+        ))}
+      </ul>
+    );
   const vs = solar?.vs_typical_pct ?? null;
   const updated = new Date(forecast.generated_at).toLocaleTimeString(lang === 'es' ? 'es-CR' : 'en-US', { hour: '2-digit', minute: '2-digit' });
 
   return (
-    <section className={styles.card}>
-      <div className={styles.label}>{t(lang, 'forecast_title')}</div>
+    <Box className={embedded ? styles.section : styles.card}>
+      <div className={embedded ? styles.sectionLabel : styles.label}>{t(lang, 'forecast_title')}</div>
       <div className={styles.columns}>
         {backup && (
           <div className={styles.block}>
             <div className={styles.blockTitle}>
-              {t(lang, 'forecast_tonight')} ({dateLabel(forecast.today.date, lang)})
+              {whatIf ? t(lang, 'forecast_if_grid_fails') : `${t(lang, 'forecast_tonight')} (${dateLabel(forecast.today.date, lang)})`}
             </div>
-            <div className={`${styles.big} ${backup.reaches_sunrise ? '' : styles.warn}`}>
-              {backup.reaches_sunrise
-                ? fill(t(lang, 'forecast_backup_ok'), { time: hhmm(backup.until_sunrise), soc: backup.soc_at_sunrise_pct })
-                : fill(t(lang, 'forecast_backup_short'), { time: backup.empty_at ? hhmm(backup.empty_at) : '—', hours: backup.hours })}
-            </div>
-            <div className={styles.muted}>{t(lang, 'forecast_backup_note')}</div>
+            {whatIf ? (
+              <div className={styles.big}>
+                {backup.reaches_sunrise
+                  ? fill(t(lang, 'forecast_whatif_ok'), { time: hhmm(backup.until_sunrise), soc: backup.soc_at_sunrise_pct })
+                  : fill(t(lang, 'forecast_whatif_short'), { time: backup.empty_at ? hhmm(backup.empty_at) : '—', hours: backup.hours })}
+              </div>
+            ) : (
+              <div className={`${styles.big} ${backup.reaches_sunrise ? '' : styles.warn}`}>
+                {backup.reaches_sunrise
+                  ? fill(t(lang, 'forecast_backup_ok'), { time: hhmm(backup.until_sunrise), soc: backup.soc_at_sunrise_pct })
+                  : fill(t(lang, 'forecast_backup_short'), { time: backup.empty_at ? hhmm(backup.empty_at) : '—', hours: backup.hours })}
+              </div>
+            )}
+            <div className={styles.muted}>{t(lang, whatIf ? 'forecast_whatif_note' : 'forecast_backup_note_now')}</div>
+            {tips(tonightTips)}
           </div>
         )}
         <div className={styles.block}>
@@ -113,12 +142,13 @@ export function ForecastPanel({ lang, endpoint }: { lang: Lang; endpoint: string
               {battery.full_by ? fill(t(lang, 'forecast_full_by'), { time: hhmm(battery.full_by) }) : fill(t(lang, 'forecast_peak'), { pct: battery.peak_pct })}
             </div>
           )}
+          {tips(tomorrowTips)}
         </div>
       </div>
 
-      {forecast.advice.length > 0 && (
+      {general.length > 0 && (
         <ul className={styles.advice}>
-          {forecast.advice.map((item) => (
+          {general.map((item) => (
             <li key={item.code}>{fill(t(lang, `forecast_advice_${item.code}` as StringKey), item.params)}</li>
           ))}
         </ul>
@@ -126,6 +156,6 @@ export function ForecastPanel({ lang, endpoint }: { lang: Lang; endpoint: string
       <div className={styles.footer}>
         {t(lang, 'forecast_footer')} · {fill(t(lang, 'forecast_updated'), { time: updated })}
       </div>
-    </section>
+    </Box>
   );
 }
