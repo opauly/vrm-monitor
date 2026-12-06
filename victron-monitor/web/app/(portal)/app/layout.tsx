@@ -52,6 +52,8 @@ export default async function PortalLayout({ children }: { children: ReactNode }
     { href: '/app/dashboard', label: t(session.uiLanguage, 'nav_dashboard'), personal: true },
     // Open-alert count in a pill; a customer without live monitoring never has open alerts (the sweep doesn't raise them).
     { href: '/app/alerts', label: t(session.uiLanguage, 'nav_alerts'), personal: true, child: true, count: openAlerts || undefined },
+    // How the whole product works (data, calculations, forecasts, alerts, limits): its own entry, not a tab of Alerts.
+    { href: '/app/under-the-hood', label: t(session.uiLanguage, 'nav_under_hood') },
   ];
 
   return (

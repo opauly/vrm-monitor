@@ -52,7 +52,7 @@ export default async function HelpPage() {
       <h1>{t(lang, 'help_title')}</h1>
       <p className={styles.intro}>{t(lang, 'help_intro')}</p>
       <p className={styles.intro}>
-        <Link href="/app/alerts?tab=checks">{t(lang, 'help_under_hood_link')}</Link>
+        <Link href="/app/under-the-hood">{t(lang, 'help_under_hood_link')}</Link>
       </p>
 
       <HelpManager lang={lang} />

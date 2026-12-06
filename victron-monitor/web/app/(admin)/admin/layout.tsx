@@ -52,6 +52,7 @@ export default async function AdminLayout({ children }: { children: ReactNode })
     { href: '/admin/reports', label: t(lang, 'admin_nav_reports'), match: ['/admin/upload'] },
     { href: '/admin/beta', label: t(lang, 'admin_nav_beta'), match: ['/admin/feedback'] },
     { href: '/admin/activity', label: t(lang, 'admin_nav_usage'), match: ['/admin/analytics'] },
+    { href: '/admin/under-the-hood', label: t(lang, 'nav_under_hood') },
     { href: '/admin/help', label: t(lang, 'admin_nav_help') },
   ];
 

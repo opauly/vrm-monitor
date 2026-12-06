@@ -44,7 +44,7 @@ function Group({ g, m, details }: { g: CheckGroup; m: ChecksManualText; details:
   );
 }
 
-// The "Under the hood" manual (lib/checksManual.ts), shared by the public page and the app's Alerts → "Under the hood" tab.
+// The "Under the hood" manual (lib/checksManual.ts), shared by the public page and the app's /app/under-the-hood and /admin/under-the-hood.
 // Three parts: the data and what is made from it, the alerts and checks (with the legend for how each one reaches you), and
 // the honest limits. Items carry an optional engineering detail behind a closed "Details" toggle, for the engineers.
 // `headed` adds the lede (the public page puts it in its own header). `details` shows the engineering lines: the app

@@ -3,7 +3,7 @@ import type { Lang } from '@/lib/i18n/strings';
 // The "Under the hood" manual: what is read from VRM and other sources, what is calculated, forecast and written by AI,
 // and every alert, equipment check and heads-up the subscription includes, in plain words.
 // The `tech` lines are app-only (never on the public page): they are the method, and the method is ours.
-// One source for the public page (/under-the-hood, /es/under-the-hood) and the app's Alerts → "Under the hood" tab.
+// One source for the public page (/under-the-hood, /es/under-the-hood) and the app's own "Under the hood" pages (/app/under-the-hood, /admin/under-the-hood).
 // Keep it in step with victron/alerts.py (alert kinds and thresholds), victron/devices.py (equipment checks, its docstring
 // lists them), the insight kinds in vrm_api/insights_service.py, and the data, scores and forecast notes in
 // victron/vrm_samples.py, open_meteo.py, forecast.py, anomaly_*.py, savings.py and insight_ai.py.
