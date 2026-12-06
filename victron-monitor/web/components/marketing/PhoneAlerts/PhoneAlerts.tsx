@@ -1,4 +1,5 @@
 import Image from 'next/image';
+import Link from 'next/link';
 import { SectionHead } from '@/components/ui';
 import { t, type Lang } from '@/lib/i18n/strings';
 import styles from './PhoneAlerts.module.css';
@@ -9,7 +10,7 @@ import styles from './PhoneAlerts.module.css';
 // it stays sharp in both languages and in both themes; the names are the sample fleet the dashboard preview already uses.
 // Growth and Fleet only (`vrm.plan_limits.live_dashboard`), and the tag says so.
 const POINTS = ['li1', 'li2', 'li3', 'li4'] as const;
-const SAMPLES = ['n1', 'n2', 'n3'] as const;
+const SAMPLES = ['n0', 'n1', 'n2', 'n3'] as const;
 
 export function PhoneAlerts({ lang }: { lang: Lang }) {
   return (
@@ -31,6 +32,15 @@ export function PhoneAlerts({ lang }: { lang: Lang }) {
                 </li>
               ))}
             </ul>
+            {/* The smart check worth calling out on its own (2026-12-06): a burnt PV connector, caught by panel voltage in daylight. */}
+            <div className={styles.smart}>
+              <span className={styles.smartTag}>{t(lang, 'marketing_phone_smart_tag')}</span>
+              <h3>{t(lang, 'marketing_phone_smart_title')}</h3>
+              <p>{t(lang, 'marketing_phone_smart_body')}</p>
+              <Link href={lang === 'es' ? '/es/under-the-hood' : '/under-the-hood'} className={styles.smartLink}>
+                {t(lang, 'marketing_phone_smart_link')} →
+              </Link>
+            </div>
             <p className={styles.note}>{t(lang, 'marketing_phone_note')}</p>
           </div>
 

@@ -157,6 +157,10 @@ export default function WhatsInsidePageEs() {
             </Panel>
           </div>
 
+          <p className={styles.checksLink}>
+            <Link href="/es/under-the-hood">{t(lang, 'marketing_whatsinside_checks_link')}</Link>
+          </p>
+
           <div className={styles.dashboardPreviewWrap}>
             <DashboardPreview lang={lang} />
           </div>

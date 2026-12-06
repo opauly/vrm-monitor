@@ -29,6 +29,7 @@ export function Footer({ lang }: { lang: Lang }) {
           <a href="mailto:proyectos@paulyco.com">proyectos@paulyco.com</a>
           <Link href={`${base}/#how`}>{t(lang, 'marketing_nav_how')}</Link>
           <Link href={`${base}/whats-inside`}>{t(lang, 'marketing_nav_whats_inside')}</Link>
+          <Link href={`${base}/under-the-hood`}>{t(lang, 'marketing_footer_checks')}</Link>
           <Link href={`${base}/#pricing`}>{t(lang, 'marketing_nav_pricing')}</Link>
           <Link href={`${base}/terms`}>{t(lang, 'marketing_footer_terms')}</Link>
           <Link href={`${base}/privacy`}>{t(lang, 'marketing_footer_privacy')}</Link>

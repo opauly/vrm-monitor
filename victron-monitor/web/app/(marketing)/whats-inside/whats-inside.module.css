@@ -6,7 +6,7 @@
    (styles/base.css) the moment it wrapped to more than a couple of lines,
    with zero breathing room regardless of copy length. */
 .intro {
-  padding: 64px 0 40px;
+  padding-block: 64px 40px;
 }
 .introLede {
   max-width: 720px;
@@ -132,4 +132,17 @@
   color: var(--paper-dim);
   max-width: 480px;
   margin: 0 auto 28px;
+}
+
+.checksLink {
+  margin-top: 20px;
+  font-family: var(--font-mono);
+  font-size: 13px;
+}
+.checksLink a {
+  color: var(--victron-glow);
+  text-decoration: none;
+}
+.checksLink a:hover {
+  text-decoration: underline;
 }

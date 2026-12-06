@@ -10,7 +10,7 @@ import {
   type AlertWithSite,
 } from '@/lib/server/db';
 import { Panel } from '@/components/ui';
-import { PushPanel } from '@/components/app';
+import { ChecksManual, PushPanel } from '@/components/app';
 import { formatDateTimeInZone } from '@/lib/dates';
 import { describeAlert } from '@/lib/alertText';
 import { t, type Lang, type StringKey } from '@/lib/i18n/strings';
@@ -37,11 +37,11 @@ export type AlertLinks = {
 
 /** The page has three tabs: what has happened (the log), the heads-ups and tips that were sent (insights), and how you hear about it (phone and email settings).
  *  The admin's page adds a fourth, 'system': whether the monitor itself is working (it is not about any customer's site). */
-export type AlertsTab = 'log' | 'insights' | 'notifications' | 'system';
+export type AlertsTab = 'log' | 'insights' | 'notifications' | 'checks' | 'system';
 
 export function parseAlertsTab(value: string | undefined, allowSystem = false): AlertsTab {
   if (value === 'system' && allowSystem) return 'system';
-  return value === 'notifications' || value === 'insights' ? value : 'log';
+  return value === 'notifications' || value === 'insights' || value === 'checks' ? value : 'log';
 }
 
 // Plain links (`?tab=notifications`), so a tab can be bookmarked and shared and no client state is needed.
@@ -52,6 +52,7 @@ export function AlertsTabs({ lang, basePath, tab, system }: { lang: Lang; basePa
     { id: 'insights', href: `${basePath}?tab=insights`, label: t(lang, 'alerts_tab_insights') },
     ...(system ? [{ id: 'system' as const, href: `${basePath}?tab=system`, label: t(lang, 'alerts_tab_system'), badge: system.open }] : []),
     { id: 'notifications', href: `${basePath}?tab=notifications`, label: t(lang, 'alerts_tab_notifications') },
+    { id: 'checks', href: `${basePath}?tab=checks`, label: t(lang, 'alerts_tab_checks') },
   ];
   return (
     <nav className={styles.tabs} aria-label={t(lang, 'alerts_title')}>
@@ -198,6 +199,9 @@ function toInsightItem(notice: InsightNoticeRecord, lang: Lang, links: AlertLink
 }
 
 export async function AlertsView({ lang, tab, routing, customerId, email, links, intro, pushIntro, saveAction, onSubscribe, onUnsubscribe, onTest }: AlertsViewProps) {
+  // The "Under the hood" manual (lib/checksManual.ts): data, calculations, forecasts, AI and every alert and check; same as the public /under-the-hood.
+  if (tab === 'checks') return <ChecksManual lang={lang} headed />;
+
   if (tab === 'insights') {
     const notices = await listRecentInsightNotices(customerId);
     return (

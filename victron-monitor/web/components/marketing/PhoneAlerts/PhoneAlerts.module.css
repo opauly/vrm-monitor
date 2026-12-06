@@ -124,3 +124,40 @@
     border-radius: 22px;
   }
 }
+
+/* The smart-check callout under the points. */
+.smart {
+  margin-top: 26px;
+  padding: 16px 18px;
+  border: 1px solid color-mix(in srgb, var(--victron-glow) 40%, var(--line));
+  border-radius: var(--radius-lg);
+  background: color-mix(in srgb, var(--victron) 10%, transparent);
+}
+.smartTag {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--victron-glow);
+}
+.smart h3 {
+  margin: 6px 0;
+  font-size: 16.5px;
+}
+.smart p {
+  font-size: 13.5px;
+  line-height: 1.55;
+  color: var(--paper-dim);
+}
+.smartLink {
+  display: inline-block;
+  margin-top: 10px;
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  color: var(--victron-glow);
+  text-decoration: none;
+}
+.smartLink:hover {
+  text-decoration: underline;
+}

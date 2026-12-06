@@ -40,3 +40,4 @@ export { Fold } from './SiteFinder/Fold';
 export { siteItems } from './SiteFinder/siteItems';
 export type { SiteItem } from './SiteFinder/siteItems';
 export { Outlook } from './Outlook/Outlook';
+export { ChecksManual } from './ChecksManual/ChecksManual';

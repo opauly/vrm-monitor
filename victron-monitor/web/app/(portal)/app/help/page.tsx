@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import Link from 'next/link';
 import { requireCustomerAllowPending } from '@/lib/server/auth';
 import { t, type StringKey } from '@/lib/i18n/strings';
 import { Panel } from '@/components/ui';
@@ -50,6 +51,9 @@ export default async function HelpPage() {
     <div>
       <h1>{t(lang, 'help_title')}</h1>
       <p className={styles.intro}>{t(lang, 'help_intro')}</p>
+      <p className={styles.intro}>
+        <Link href="/app/alerts?tab=checks">{t(lang, 'help_under_hood_link')}</Link>
+      </p>
 
       <HelpManager lang={lang} />
 
