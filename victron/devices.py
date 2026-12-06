@@ -20,7 +20,7 @@ What is checked (note codes in brackets):
             charger simply sees no panel. At night the panel voltage is 0 by nature, so it only
             counts in daylight: the site's own weather shows at least PV_LOST_MIN_SUN_WM2 of
             sunlight (10:00-14:00 local when the site has no weather), or a sibling charger at
-            the site still sees its panels. Two sweeps in a row (about 30 minutes) confirm it;
+            the site is producing (PV_SIBLING_MIN_W). Two sweeps in a row (about 30 minutes) confirm it;
             one is enough when both the sun and a healthy sibling say it should be producing.
   battery   modules offline, or fewer than ever seen           [modules_offline] bad
             internal failure alarm                             [battery_failure] bad
@@ -72,6 +72,7 @@ PV_ERROR_MIN_SUN_WM2 = 300  # sunlight (W/m², local weather) at which a PV inve
 PV_ERROR_SWEEPS = 3         # about 45 minutes of it
 PV_LOST_MIN_SUN_WM2 = 200   # daylight in which a charger's panels always show voltage, even under cloud
 PV_LOST_V = 10.0            # below this the charger is not seeing its panels at all
+PV_SIBLING_MIN_W = 100     # a sibling producing at least this much proves it is daylight
 PV_LOW_RATIO = 0.5          # below half its own usual daytime voltage
 PV_V_HISTORY = 30           # daytime voltage readings kept per charger (about a day and a half of sweeps)
 PV_V_MIN_HISTORY = 6
@@ -290,7 +291,9 @@ def _judge_panels(devices: list[dict], states: dict[str, dict], *, sun_wm2: floa
     out: dict[str, dict] = {}
     for d in chargers:
         state, finding = states[d["key"]], findings[d["key"]]
-        healthy_sibling = any(findings[o["key"]] is None and (o["metrics"].get("pv_v") or 0) >= PV_LOST_V
+        # A sibling counts as proof of daylight only while it is really producing: at dawn and dusk, panels facing
+        # another way can show voltage a little earlier or later without anything being wrong.
+        healthy_sibling = any(findings[o["key"]] is None and (o["metrics"].get("pv_w") or 0) >= PV_SIBLING_MIN_W
                               for o in chargers if o["key"] != d["key"])
         if finding and (sunny or healthy_sibling):
             state["pv_lost_sweeps"] = int(state.get("pv_lost_sweeps") or 0) + 1
