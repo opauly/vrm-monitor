@@ -11,7 +11,7 @@ const LEVEL_CLASS: Record<CheckLevel, string> = {
 
 const DATA_IDS: CheckGroup['id'][] = ['sources', 'calculated', 'forecast', 'ai'];
 
-function Group({ g, m }: { g: CheckGroup; m: ChecksManualText }) {
+function Group({ g, m, details }: { g: CheckGroup; m: ChecksManualText; details: boolean }) {
   return (
     <div id={g.id} className={styles.group}>
       <h2>{g.title}</h2>
@@ -29,6 +29,12 @@ function Group({ g, m }: { g: CheckGroup; m: ChecksManualText }) {
                   {item.tag && <span className={`${styles.level} ${styles.tag}`}>{item.tag}</span>}
                 </div>
                 <p>{item.when}</p>
+                {details && item.tech && (
+                  <details className={styles.tech}>
+                    <summary>{m.details}</summary>
+                    <p>{item.tech}</p>
+                  </details>
+                )}
               </li>
             ))}
           </ul>
@@ -39,20 +45,24 @@ function Group({ g, m }: { g: CheckGroup; m: ChecksManualText }) {
 }
 
 // The "Under the hood" manual (lib/checksManual.ts), shared by the public page and the app's Alerts → "Under the hood" tab.
-// Two halves: the data and what is made from it, then the alerts and checks (with the legend for how each one reaches you).
-// `headed` adds the lede (the public page puts it in its own header).
-export function ChecksManual({ lang, headed = false }: { lang: Lang; headed?: boolean }) {
+// Three parts: the data and what is made from it, the alerts and checks (with the legend for how each one reaches you), and
+// the honest limits. Items carry an optional engineering detail behind a closed "Details" toggle, for the engineers.
+// `headed` adds the lede (the public page puts it in its own header). `details` shows the engineering lines: the app
+// passes it (signed-in subscribers); the public page never does, so the method stays out of competitors' reach.
+export function ChecksManual({ lang, headed = false, details = false }: { lang: Lang; headed?: boolean; details?: boolean }) {
   const m = checksManual(lang);
   const data = m.groups.filter((g) => DATA_IDS.includes(g.id));
-  const checks = m.groups.filter((g) => !DATA_IDS.includes(g.id));
+  const checks = m.groups.filter((g) => !DATA_IDS.includes(g.id) && g.id !== 'limits');
+  const limits = m.groups.filter((g) => g.id === 'limits');
   return (
     <div className={styles.manual}>
-      {headed && <p className={styles.lede}>{m.lede}</p>}
+      {headed && <p className={styles.lede}>{details ? `${m.lede} ${m.detailsHint}` : m.lede}</p>}
 
       <nav className={styles.toc} aria-label={m.title}>
         {[
           { label: m.halves.data, groups: data },
           { label: m.halves.checks, groups: checks },
+          { label: m.halves.limits, groups: limits },
         ].map((half) => (
           <div key={half.label} className={styles.tocHalf}>
             <span>{half.label}</span>
@@ -64,7 +74,7 @@ export function ChecksManual({ lang, headed = false }: { lang: Lang; headed?: bo
       </nav>
 
       <h2 className={styles.half}>{m.halves.data}</h2>
-      {data.map((g) => <Group key={g.id} g={g} m={m} />)}
+      {data.map((g) => <Group key={g.id} g={g} m={m} details={details} />)}
 
       <h2 className={styles.half}>{m.halves.checks}</h2>
       <div className={styles.legend}>
@@ -75,7 +85,10 @@ export function ChecksManual({ lang, headed = false }: { lang: Lang; headed?: bo
         </div>
         <p>{m.levelsNote}</p>
       </div>
-      {checks.map((g) => <Group key={g.id} g={g} m={m} />)}
+      {checks.map((g) => <Group key={g.id} g={g} m={m} details={details} />)}
+
+      <h2 className={styles.half}>{m.halves.limits}</h2>
+      {limits.map((g) => <Group key={g.id} g={g} m={m} details={details} />)}
     </div>
   );
 }

@@ -169,3 +169,25 @@
   color: var(--paper-dim);
   border-color: var(--line);
 }
+
+/* The engineering detail: closed by default, so the plain sentence above stays the whole story for most readers. */
+.tech summary {
+  width: fit-content;
+  cursor: pointer;
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  color: var(--mute);
+}
+.tech summary:hover,
+.tech[open] summary {
+  color: var(--victron-glow);
+}
+.tech p {
+  margin-top: 6px;
+  padding: 8px 10px;
+  border-left: 2px solid var(--line);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--paper-dim);
+}

@@ -200,7 +200,7 @@ function toInsightItem(notice: InsightNoticeRecord, lang: Lang, links: AlertLink
 
 export async function AlertsView({ lang, tab, routing, customerId, email, links, intro, pushIntro, saveAction, onSubscribe, onUnsubscribe, onTest }: AlertsViewProps) {
   // The "Under the hood" manual (lib/checksManual.ts): data, calculations, forecasts, AI and every alert and check; same as the public /under-the-hood.
-  if (tab === 'checks') return <ChecksManual lang={lang} headed />;
+  if (tab === 'checks') return <ChecksManual lang={lang} headed details />;
 
   if (tab === 'insights') {
     const notices = await listRecentInsightNotices(customerId);
