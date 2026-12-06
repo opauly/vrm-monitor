@@ -14,6 +14,14 @@ What is checked (note codes in brackets):
             near-zero yield while its siblings produce         [no_output]      bad
             yield far below its own normal while its siblings
             are normal (day 1 = warn, day 2 in a row = bad)    [low_output]     warn/bad
+            panel voltage gone (under 10 V) or far below its own
+            daytime normal while it should be producing        [pv_input_lost / pv_input_low]  bad (urgent)
+            A burnt or open PV connection shows exactly this: the DC breaker stays in and the
+            charger simply sees no panel. At night the panel voltage is 0 by nature, so it only
+            counts in daylight: the site's own weather shows at least PV_LOST_MIN_SUN_WM2 of
+            sunlight (10:00-14:00 local when the site has no weather), or a sibling charger at
+            the site still sees its panels. Two sweeps in a row (about 30 minutes) confirm it;
+            one is enough when both the sun and a healthy sibling say it should be producing.
   battery   modules offline, or fewer than ever seen           [modules_offline] bad
             internal failure alarm                             [battery_failure] bad
             modules blocking charge/discharge, battery not full [blocking]      warn
@@ -62,6 +70,11 @@ SOC_FULL_PCT = 90          # a BMS blocks charge near full on purpose
 MIN_RESERVE_PCT = 30       # a grid-connected battery should hold back at least this much for an outage
 PV_ERROR_MIN_SUN_WM2 = 300  # sunlight (W/m², local weather) at which a PV inverter has no reason to say Error
 PV_ERROR_SWEEPS = 3         # about 45 minutes of it
+PV_LOST_MIN_SUN_WM2 = 200   # daylight in which a charger's panels always show voltage, even under cloud
+PV_LOST_V = 10.0            # below this the charger is not seeing its panels at all
+PV_LOW_RATIO = 0.5          # below half its own usual daytime voltage
+PV_V_HISTORY = 30           # daytime voltage readings kept per charger (about a day and a half of sweeps)
+PV_V_MIN_HISTORY = 6
 
 _BATTERY_MAKERS = {"PYLON": "Pylontech"}
 
@@ -149,7 +162,8 @@ def parse(diagnostics) -> list[dict]:
                 "key": key, "kind": kind, "instance": instance, "label": _text(rec, "ScM") or "", "faults": faults,
                 "seen": _ts(rec, ("ScS", "PVP", "YT")),
                 "metrics": {"yield_today_kwh": _num(_raw(rec, "YT")), "yield_yesterday_kwh": _num(_raw(rec, "YY")),
-                            "peak_yesterday_w": _num(_raw(rec, "MCPY")), "pv_w": _num(_raw(rec, "PVP")), "state": _text(rec, "ScS")},
+                            "peak_yesterday_w": _num(_raw(rec, "MCPY")), "pv_w": _num(_raw(rec, "PVP")), "state": _text(rec, "ScS"),
+                            "pv_v": _num(_raw(rec, "PVV"))},
             })
         elif kind == "battery":
             if "mon" not in rec:
@@ -252,6 +266,45 @@ def _record_yield_history(device: dict, state: dict, *, today: date) -> tuple[di
     return {k: v for k, v in daily.items() if k >= cutoff}, run
 
 
+def _judge_panels(devices: list[dict], states: dict[str, dict], *, sun_wm2: float | None, local: datetime) -> dict[str, dict]:
+    """charger key -> note, for a charger that has lost (or nearly lost) its panel voltage in daylight.
+    Also keeps each charger's usual daytime voltage up to date (`states[key]["pv_v_day"]`)."""
+    chargers = [d for d in devices if d["kind"] == "charger" and d.get("reporting", True)]
+    sunny = sun_wm2 >= PV_LOST_MIN_SUN_WM2 if sun_wm2 is not None else 10 <= local.hour < 14
+
+    def usual(d) -> float | None:
+        seen = states[d["key"]].get("pv_v_day") or []
+        return median(seen) if len(seen) >= PV_V_MIN_HISTORY else None
+
+    def lost(d) -> tuple[str, dict] | None:
+        v, typical = d["metrics"].get("pv_v"), usual(d)
+        if v is None:
+            return None
+        if v < PV_LOST_V:
+            return "pv_input_lost", {"v": round(v), **({"typical": round(typical)} if typical else {})}
+        if typical and v < PV_LOW_RATIO * typical:
+            return "pv_input_low", {"v": round(v), "typical": round(typical)}
+        return None
+
+    findings = {d["key"]: lost(d) for d in chargers}
+    out: dict[str, dict] = {}
+    for d in chargers:
+        state, finding = states[d["key"]], findings[d["key"]]
+        healthy_sibling = any(findings[o["key"]] is None and (o["metrics"].get("pv_v") or 0) >= PV_LOST_V
+                              for o in chargers if o["key"] != d["key"])
+        if finding and (sunny or healthy_sibling):
+            state["pv_lost_sweeps"] = int(state.get("pv_lost_sweeps") or 0) + 1
+            if state["pv_lost_sweeps"] >= 2 or (sunny and healthy_sibling):
+                out[d["key"]] = {"code": finding[0], "params": finding[1]}
+        else:
+            state["pv_lost_sweeps"] = 0
+        # Learn its usual daytime voltage from healthy, producing readings only.
+        v, w = d["metrics"].get("pv_v"), d["metrics"].get("pv_w")
+        if sunny and not finding and v is not None and (w or 0) > 50:
+            state["pv_v_day"] = ((state.get("pv_v_day") or []) + [round(v, 1)])[-PV_V_HISTORY:]
+    return out
+
+
 def _judge_chargers(devices: list[dict], states: dict[str, dict]) -> dict[str, tuple[str, dict | None, str | None]]:
     """charger key -> (status, note, the day judged). Only chargers that have a sibling to be compared with."""
     chargers = [d for d in devices if d["kind"] == "charger" and d.get("reporting", True)]
@@ -324,6 +377,7 @@ def evaluate(parsed: list[dict], existing: list[dict], *, now: datetime, local: 
         states[d["key"]] = old
 
     yield_verdict = _judge_chargers(parsed, states)
+    panel_verdict = _judge_panels(parsed, states, sun_wm2=sun_wm2, local=local)
 
     rows: list[dict] = []
     stamp = now.isoformat()
@@ -363,7 +417,9 @@ def evaluate(parsed: list[dict], existing: list[dict], *, now: datetime, local: 
             state["error_sweeps"] = int(state.get("error_sweeps") or 0) + 1 if in_error else 0
             if state["error_sweeps"] >= PV_ERROR_SWEEPS:
                 raise_to(BAD, "pv_inverter_error", error=m.get("state") or "Error")
-        elif d["kind"] == "charger" and key in yield_verdict:
+        if d["kind"] == "charger" and key in panel_verdict:
+            raise_to(BAD, panel_verdict[key]["code"], **panel_verdict[key]["params"])
+        if d["kind"] == "charger" and key in yield_verdict:
             verdict, vnote, day = yield_verdict[key]
             streak = int(state.get("low_streak") or 0)
             if state.get("eval_day") != day:     # one verdict per day, however many sweeps see it

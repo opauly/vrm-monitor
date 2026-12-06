@@ -96,7 +96,8 @@ _DEBOUNCED_ALARMS = ("overload",)
 _CRITICAL_ALERT_KEYS = ("dc_ripple", "temp_fault", "cell_imbalance")
 
 # Device findings that mean the system itself is at risk, not just producing less.
-_HARD_DEVICE_FAULTS = ("inverter_error", "battery_failure", "modules_offline", "units_missing")
+# A charger that lost its panel voltage in daylight can mean a burnt PV connection (the DC breaker stays in): urgent.
+_HARD_DEVICE_FAULTS = ("inverter_error", "battery_failure", "modules_offline", "units_missing", "pv_input_lost", "pv_input_low")
 MAX_DEVICES_LISTED = 4
 
 

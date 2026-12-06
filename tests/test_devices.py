@@ -11,9 +11,10 @@ def rec(device, instance, code, raw, text=None, ts=TS):
     return {"Device": device, "instance": instance, "code": code, "rawValue": raw, "formattedValue": str(raw if text is None else text), "timestamp": ts}
 
 
-def charger(instance, *, today, yesterday, peak=2000, error=0, state=0, ts=TS, model="a115"):
+def charger(instance, *, today, yesterday, peak=2000, error=0, state=0, ts=TS, model="a115", pvv=None, pvw=0):
     d = "Solar Charger"
-    return [rec(d, instance, "ScM", model, ts=ts), rec(d, instance, "ScS", state, ts=ts), rec(d, instance, "PVP", 0, ts=ts),
+    extra = [] if pvv is None else [rec(d, instance, "PVV", pvv, ts=ts)]
+    return extra + [rec(d, instance, "ScM", model, ts=ts), rec(d, instance, "ScS", state, ts=ts), rec(d, instance, "PVP", pvw, ts=ts),
             rec(d, instance, "YT", today, ts=ts), rec(d, instance, "YY", yesterday, ts=ts), rec(d, instance, "MCPY", peak, ts=ts),
             rec(d, instance, "ScERR", error, "No error" if error == 0 else f"Error {error}", ts=ts)]
 
@@ -267,3 +268,50 @@ def test_a_pv_inverter_asleep_at_night_is_never_flagged():
     gone = run(battery(), list(first.values()))
     gone = run(battery(), list(gone.values()))                  # gone for two sweeps
     assert gone["pv_inverter:20"]["status"] == "ok"
+
+
+# ── panel voltage lost in daylight (a burnt PV connection keeps the DC breaker in) ──────
+
+NOON = datetime(2026, 10, 14, 12, 0)
+
+
+def two(v0, v1, w0=2000, w1=2000):
+    return charger(0, today=5.0, yesterday=10.0, pvv=v0, pvw=w0) + charger(1, today=5.0, yesterday=10.0, pvv=v1, pvw=w1)
+
+
+def test_a_charger_that_loses_its_panels_in_full_sun_while_its_sibling_produces_is_urgent_at_once():
+    rows = run(two(0.4, 160.0, w0=0), local=NOON, sun_wm2=800)
+    assert rows["charger:0"]["status"] == "bad" and rows["charger:0"]["note"]["code"] == "pv_input_lost"
+    assert rows["charger:1"]["status"] == "ok"
+    from victron import alerts
+    assert "pv_input_lost" in alerts._HARD_DEVICE_FAULTS                       # raised as critical, re-notified
+
+
+def test_panel_voltage_is_zero_at_night_and_that_is_never_flagged():
+    rows = {}
+    for _ in range(4):
+        rows = run(two(0.0, 0.0, 0, 0), list(rows.values()), sun_wm2=0)       # 21:00 local
+    assert rows["charger:0"]["status"] == "ok" and rows["charger:1"]["status"] == "ok"
+
+
+def test_a_lone_charger_with_no_panel_voltage_in_sun_is_confirmed_on_the_second_sweep():
+    one = lambda: charger(0, today=5.0, yesterday=10.0, pvv=0.0)                # noqa: E731
+    first = run(one(), local=NOON, sun_wm2=700)
+    second = run(one(), list(first.values()), local=NOON, sun_wm2=700)
+    assert first["charger:0"]["status"] == "ok" and second["charger:0"]["note"]["code"] == "pv_input_lost"
+
+
+def test_a_voltage_far_below_its_own_daytime_normal_is_flagged():
+    rows = {}
+    for _ in range(8):                                                          # learns ~160 V on sunny, producing sweeps
+        rows = run(two(160.0, 158.0), list(rows.values()), local=NOON, sun_wm2=700)
+    assert rows["charger:0"]["status"] == "ok"
+    rows = run(two(60.0, 158.0, w0=300), list(rows.values()), local=NOON, sun_wm2=700)
+    assert rows["charger:0"]["note"]["code"] == "pv_input_low" and rows["charger:0"]["note"]["params"] == {"v": 60, "typical": 160}
+
+
+def test_dusk_with_every_charger_low_is_not_a_fault():
+    rows = {}
+    for _ in range(3):
+        rows = run(two(4.0, 5.0, 0, 0), list(rows.values()), local=datetime(2026, 10, 14, 17, 50), sun_wm2=20)
+    assert rows["charger:0"]["status"] == "ok" and rows["charger:1"]["status"] == "ok"
