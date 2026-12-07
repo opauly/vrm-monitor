@@ -4,7 +4,7 @@
 .manual [data-group='calculated'] { --c: var(--good); }
 .manual [data-group='forecast'] { --c: var(--signal); }
 .manual [data-group='ai'] { --c: #b79cf2; }
-.manual [data-group='alerts'] { --c: var(--low); }
+.manual [data-group='alerts'] { --c: #e08fd0; }
 .manual [data-group='equipment'] { --c: #7fa8ff; }
 .manual [data-group='headsups'] { --c: #5fd2c3; }
 .manual [data-group='limits'] { --c: var(--mute); }

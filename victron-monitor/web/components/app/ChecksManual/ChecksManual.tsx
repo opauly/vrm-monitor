@@ -4,7 +4,7 @@ import { Icon, type IconName } from './Icon';
 import styles from './ChecksManual.module.css';
 
 const LEVELS: CheckLevel[] = ['urgent', 'alert', 'notice', 'app'];
-const LEVEL_ICON: Record<CheckLevel, IconName> = { urgent: 'alerts', alert: 'alerts', notice: 'headsups', app: 'app' };
+const LEVEL_ICON: Record<CheckLevel, IconName> = { urgent: 'urgent', alert: 'alerts', notice: 'headsups', app: 'app' };
 const DATA_IDS: CheckGroup['id'][] = ['sources', 'calculated', 'forecast', 'ai'];
 const FLOW_IN_ICONS: IconName[] = ['sources', 'weather', 'settings'];
 const FLOW_OUT_ICONS: IconName[] = ['app', 'push', 'report'];
@@ -125,7 +125,7 @@ function Group({ g, m, details }: { g: CheckGroup; m: ChecksManualText; details:
 
 // The "Under the hood" manual (lib/checksManual.ts), shared by the public page and the app's /app/under-the-hood and /admin/under-the-hood.
 // An overview diagram, then three parts: the data and what is made from it, the alerts and checks (with how each level reaches
-// you), and the honest limits. Each group is a colour-coded band of cards; alerts and checks carry a coloured level.
+// you), and the honest limits. Each group is a colour-coded band of cards; alerts and checks carry a coloured level. Red, amber, blue and grey belong to the levels only, so no section uses them.
 // `headed` adds the lede (the public page puts it in its own header). `details` shows the engineering lines behind a closed
 // toggle: the app passes it (signed-in subscribers); the public page never does, so the method stays out of competitors' reach.
 export function ChecksManual({ lang, headed = false, details = false }: { lang: Lang; headed?: boolean; details?: boolean }) {
