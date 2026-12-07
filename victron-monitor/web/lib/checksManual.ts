@@ -24,12 +24,15 @@ export type CheckItem = {
   smart?: boolean;
 };
 
+/** The device a sub-list is about, drawn next to its title. */
+export type PartIcon = 'charger' | 'battery' | 'inverter' | 'sun' | 'device';
+
 export type CheckGroup = {
   id: 'sources' | 'calculated' | 'forecast' | 'ai' | 'alerts' | 'equipment' | 'headsups' | 'limits';
   title: string;
   intro: string;
   /** Sub-lists (equipment is split by device); a group without sub-lists has one, untitled. */
-  parts: { title?: string; items: CheckItem[] }[];
+  parts: { title?: string; icon?: PartIcon; items: CheckItem[] }[];
 };
 
 export type ChecksManualText = {
@@ -43,6 +46,16 @@ export type ChecksManualText = {
   levels: Record<CheckLevel, string>;
   levelsNote: string;
   smartTag: string;
+  /** One line per level, for the "how it reaches you" cards above the alerts. */
+  levelsHow: Record<CheckLevel, string>;
+  /** The overview diagram at the top: what comes in, what is made of it, and where it reaches you. */
+  flow: {
+    in: { title: string; items: { label: string; sub: string }[] };
+    mid: { title: string; sub: string };
+    out: { title: string; items: { label: string; sub: string }[] };
+  };
+  /** "{n} items" under each group title. */
+  count: string;
   groups: CheckGroup[];
 };
 
@@ -56,6 +69,32 @@ const EN: ChecksManualText = {
   levelsNote:
     'Alerts arrive by phone push, email or both (you choose, per type) and again when things are back to normal. An urgent alert is sent at once and again if a problem gets worse. "Shown in the app" means it appears on the site\'s Equipment table without a notification.',
   smartTag: 'Smart check',
+  levelsHow: {
+    urgent: 'Push and email at once, and again if it gets worse.',
+    alert: 'Push, email or both, as you choose.',
+    notice: 'Optional, and each one can be turned off.',
+    app: 'On the Equipment table, no notification.',
+  },
+  flow: {
+    in: {
+      title: 'Comes in',
+      items: [
+        { label: 'Your Victron system', sub: 'Through VRM, every 15 min' },
+        { label: 'Local weather', sub: 'Sun, cloud, storms' },
+        { label: 'Your site settings', sub: 'Location, size, rates' },
+      ],
+    },
+    mid: { title: 'VRM Monitor', sub: 'Calculates, forecasts, writes and checks, day and night' },
+    out: {
+      title: 'Reaches you',
+      items: [
+        { label: 'App and dashboards', sub: 'Every site, live' },
+        { label: 'Phone push and email', sub: 'When something needs you' },
+        { label: 'PDF reports', sub: 'Daily, weekly, monthly' },
+      ],
+    },
+  },
+  count: '{n} items',
   groups: [
     {
       id: 'sources',
@@ -155,7 +194,7 @@ const EN: ChecksManualText = {
       intro: 'Every battery, inverter and solar charger behind a site, one by one, about every 15 minutes. Needs a VRM API connection.',
       parts: [
         {
-          title: 'Solar chargers',
+          title: 'Solar chargers', icon: 'charger',
           items: [
             {
               name: 'Panel voltage lost in daylight',
@@ -170,7 +209,7 @@ const EN: ChecksManualText = {
           ],
         },
         {
-          title: 'Batteries',
+          title: 'Batteries', icon: 'battery',
           items: [
             { name: 'Modules offline', when: 'Fewer battery modules online than the site normally has.', level: 'urgent' },
             { name: 'Battery failure', when: "The battery's own internal failure alarm.", level: 'urgent' },
@@ -178,7 +217,7 @@ const EN: ChecksManualText = {
           ],
         },
         {
-          title: 'Inverter / chargers',
+          title: 'Inverter / chargers', icon: 'inverter',
           items: [
             { name: 'Inverter error', when: 'A VE.Bus error on a MultiPlus or Quattro.', level: 'urgent' },
             { name: 'Unit missing', when: 'Fewer inverter units than the site normally has (for example one of a split-phase pair).', level: 'urgent' },
@@ -187,7 +226,7 @@ const EN: ChecksManualText = {
           ],
         },
         {
-          title: 'Solar inverters (Fronius and similar)',
+          title: 'Solar inverters (Fronius and similar)', icon: 'sun',
           items: [
             {
               name: 'Error in full sun',
@@ -198,7 +237,7 @@ const EN: ChecksManualText = {
           ],
         },
         {
-          title: 'Any device',
+          title: 'Any device', icon: 'device',
           items: [{ name: 'Gone missing', when: 'A device disappears from the system for two checks in a row.', level: 'alert', tech: 'A device instance seen before is absent from diagnostics on 2 sweeps in a row.'  }],
         },
       ],
@@ -250,6 +289,32 @@ const ES: ChecksManualText = {
   levelsNote:
     'Las alertas llegan por notificación al teléfono, correo o ambos (vos elegís, por tipo) y otra vez cuando todo vuelve a la normalidad. Una alerta urgente se envía de inmediato y otra vez si el problema empeora. «Se ve en la app» significa que aparece en la tabla de Equipos del sitio, sin notificación.',
   smartTag: 'Chequeo inteligente',
+  levelsHow: {
+    urgent: 'Notificación y correo de inmediato, y otra vez si empeora.',
+    alert: 'Notificación, correo o ambos, como prefieras.',
+    notice: 'Opcional, y cada uno se puede apagar.',
+    app: 'En la tabla de Equipos, sin notificación.',
+  },
+  flow: {
+    in: {
+      title: 'Entra',
+      items: [
+        { label: 'Tu sistema Victron', sub: 'Por VRM, cada 15 min' },
+        { label: 'Clima local', sub: 'Sol, nubes, tormentas' },
+        { label: 'Ajustes del sitio', sub: 'Ubicación, tamaño, tarifas' },
+      ],
+    },
+    mid: { title: 'VRM Monitor', sub: 'Calcula, pronostica, redacta y revisa, de día y de noche' },
+    out: {
+      title: 'Te llega',
+      items: [
+        { label: 'App y paneles', sub: 'Cada sitio, en vivo' },
+        { label: 'Notificación y correo', sub: 'Cuando algo te necesita' },
+        { label: 'Reportes PDF', sub: 'Diarios, semanales, mensuales' },
+      ],
+    },
+  },
+  count: '{n} puntos',
   groups: [
     {
       id: 'sources',
@@ -349,7 +414,7 @@ const ES: ChecksManualText = {
       intro: 'Cada batería, inversor y cargador solar de un sitio, uno por uno, cada 15 minutos aproximadamente. Requiere conexión por la API de VRM.',
       parts: [
         {
-          title: 'Cargadores solares',
+          title: 'Cargadores solares', icon: 'charger',
           items: [
             {
               name: 'Sin voltaje de paneles con luz de día',
@@ -364,7 +429,7 @@ const ES: ChecksManualText = {
           ],
         },
         {
-          title: 'Baterías',
+          title: 'Baterías', icon: 'battery',
           items: [
             { name: 'Módulos fuera de línea', when: 'Menos módulos de batería en línea de los que el sitio tiene normalmente.', level: 'urgent' },
             { name: 'Falla de batería', when: 'La alarma interna de falla de la propia batería.', level: 'urgent' },
@@ -372,7 +437,7 @@ const ES: ChecksManualText = {
           ],
         },
         {
-          title: 'Inversores / cargadores',
+          title: 'Inversores / cargadores', icon: 'inverter',
           items: [
             { name: 'Error de inversor', when: 'Un error VE.Bus en un MultiPlus o Quattro.', level: 'urgent' },
             { name: 'Unidad ausente', when: 'Menos unidades de inversor de las que el sitio tiene normalmente (por ejemplo una de un par en fase partida).', level: 'urgent' },
@@ -381,7 +446,7 @@ const ES: ChecksManualText = {
           ],
         },
         {
-          title: 'Inversores solares (Fronius y similares)',
+          title: 'Inversores solares (Fronius y similares)', icon: 'sun',
           items: [
             {
               name: 'Error a pleno sol',
@@ -392,7 +457,7 @@ const ES: ChecksManualText = {
           ],
         },
         {
-          title: 'Cualquier equipo',
+          title: 'Cualquier equipo', icon: 'device',
           items: [{ name: 'Desaparecido', when: 'Un equipo desaparece del sistema por dos chequeos seguidos.', level: 'alert', tech: 'Una instancia de equipo vista antes no aparece en los diagnósticos en 2 chequeos seguidos.'  }],
         },
       ],
