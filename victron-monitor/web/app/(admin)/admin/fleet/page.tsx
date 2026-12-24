@@ -174,12 +174,7 @@ export default async function AdminFleetPage({ searchParams }: { searchParams: P
               <span className={`${styles.alertsCount} ${openAlertCount > 0 ? styles.alertsCountOpen : ''}`}>{openAlertCount}</span>
             )}
           </Link>
-          {mostRecentCapturedAt && (
-            <div className={styles.liveBadge}>
-              <span className={styles.pulse} />
-              <FleetFreshness mostRecentCapturedAt={mostRecentCapturedAt} lang={lang} />
-            </div>
-          )}
+          <FleetFreshness mostRecentCapturedAt={mostRecentCapturedAt} lang={lang} />
         </div>
       </div>
       {adminAlerts.length > 0 && (

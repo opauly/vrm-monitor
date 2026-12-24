@@ -222,12 +222,7 @@ export default async function CustomerDashboardPage({ searchParams }: { searchPa
         <div className={styles.titleRow}>
           <h1>{t(lang, 'dashboard_title')}</h1>
         </div>
-        {mostRecentCapturedAt && (
-          <div className={styles.liveBadge}>
-            <span className={styles.pulse} />
-            <FleetFreshness mostRecentCapturedAt={mostRecentCapturedAt} lang={lang} />
-          </div>
-        )}
+        <FleetFreshness mostRecentCapturedAt={mostRecentCapturedAt} lang={lang} />
       </div>
       <p className={`mono ${styles.pageDesc}`}>{t(lang, 'dashboard_intro')}</p>
 

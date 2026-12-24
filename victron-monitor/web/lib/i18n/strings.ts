@@ -1243,6 +1243,8 @@ export const STRINGS = {
     admin_fleet_stat_avg: 'avg {pct}%',
     admin_fleet_stat_days_self_sufficient: 'Days self-sufficient',
     admin_fleet_freshness_label: 'LIVE — refreshed {time} (your local time), every ~15 min',
+    fleet_freshness_delayed: 'DELAYED — last data {time} (your local time)',
+    fleet_freshness_stale: 'NO NEW DATA — last data {time} (your local time)',
     admin_vrmfleet_title: 'Link installations',
     admin_vrmfleet_desc:
       "Installations visible with Pauly&Co's VRM token. Link any of them to a customer (existing or new) and sync " +
@@ -3939,6 +3941,8 @@ export const STRINGS = {
     admin_fleet_stat_avg: 'prom. {pct}%',
     admin_fleet_stat_days_self_sufficient: 'Días autosuficientes',
     admin_fleet_freshness_label: 'EN VIVO — actualizado {time} (tu hora local), cada ~15 min',
+    fleet_freshness_delayed: 'CON RETRASO — últimos datos {time} (tu hora local)',
+    fleet_freshness_stale: 'SIN DATOS NUEVOS — últimos datos {time} (tu hora local)',
     admin_vrmfleet_title: 'Vincular instalaciones',
     admin_vrmfleet_desc:
       'Instalaciones visibles con el token de VRM de Pauly&Co. Vinculá cualquiera de ellas a un cliente (existente ' +

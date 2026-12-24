@@ -1,0 +1,56 @@
+/* The data-freshness pill (FleetFreshness): green and pulsing while live, amber when delayed, red when no new data. */
+.badge {
+  --st: var(--good);
+  --st-rgb: var(--good-rgb);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 14px 7px 10px;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  background: var(--panel);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--paper-dim);
+  white-space: nowrap;
+}
+.badge[data-state='pending'] { --st: var(--mute); --st-rgb: 111, 147, 166; }
+.badge[data-state='delayed'] { --st: var(--signal); --st-rgb: var(--signal-rgb); }
+.badge[data-state='stale'] { --st: var(--low); --st-rgb: var(--low-rgb); }
+.badge[data-state='delayed'],
+.badge[data-state='stale'] {
+  border-color: rgba(var(--st-rgb), 0.55);
+  background: rgba(var(--st-rgb), 0.1);
+  color: var(--paper);
+}
+
+.dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--st);
+}
+.badge[data-state='live'] .dot {
+  animation: freshnessPulse 2.2s infinite;
+}
+@keyframes freshnessPulse {
+  0% { box-shadow: 0 0 0 0 rgba(var(--st-rgb), 0.55); }
+  70% { box-shadow: 0 0 0 8px rgba(var(--st-rgb), 0); }
+  100% { box-shadow: 0 0 0 0 rgba(var(--st-rgb), 0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .badge[data-state='live'] .dot { animation: none; }
+}
+
+/* Longer than a phone is wide: wrap inside the pill instead of being clipped. */
+@media (max-width: 720px) {
+  .badge {
+    max-width: 100%;
+    align-items: flex-start;
+    border-radius: 14px;
+    line-height: 1.4;
+    white-space: normal;
+  }
+  .dot { margin-top: 4px; }
+}

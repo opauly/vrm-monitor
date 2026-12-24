@@ -1,47 +1,50 @@
 'use client';
 
-// The one fleet-wide "how fresh is this" badge, rendered in the VIEWER's
-// own browser timezone rather than any fixed constant or any one site's
-// timezone — this is about "when did I, looking at this screen, last see
-// new data," which only the browser's own clock can answer. Every other
-// timestamp on `/admin/fleet` (per-site "as of ...") is about one specific
-// site's own reading and uses `formatDateTimeInZone()` with that site's
-// configured timezone instead — a Server Component, safely, since that
-// zone is known at render time and isn't viewer-dependent.
+// The one fleet-wide "how fresh is this" badge, used by the admin fleet page and the customer dashboard. Rendered in the
+// VIEWER's own browser timezone: it is about "when did I, looking at this screen, last see new data", which only the
+// browser's clock can answer. Computed after hydration (in an effect) so server and client HTML match.
 //
-// This one genuinely can't be a Server Component: the viewer's timezone
-// only exists in the browser. Computing it during the FIRST render (which
-// also runs on the server during SSR, then again on the client during
-// hydration) would reproduce the exact hydration mismatch
-// `lib/dates.ts`'s own header comment already documents fixing once —
-// deferred into `useEffect` instead, so the server-rendered HTML and the
-// just-hydrated client HTML are byte-identical (both show the `null`
-// placeholder), and only a state update AFTER hydration swaps in the real,
-// browser-local string.
+// It also says when the data has stopped: during the Dec 2026 outage it kept reading "LIVE — refreshed 20:34:59" for days.
+//   under 45 min  LIVE (green, pulsing)
+//   45 min – 3 h  DELAYED (amber), with the time of the last reading
+//   over 3 h      NO NEW DATA (red), with the date and time
+// It re-checks every minute, so a page left open changes on its own.
 import { useEffect, useState } from 'react';
 import { t, type Lang } from '@/lib/i18n/strings';
+import styles from './freshness.module.css';
+
+const DELAYED_AFTER_MIN = 45;
+const STALE_AFTER_MIN = 180;
+
+type State = 'live' | 'delayed' | 'stale';
 
 export function FleetFreshness({ mostRecentCapturedAt, lang }: { mostRecentCapturedAt: string | null; lang: Lang }) {
-  const [text, setText] = useState<string | null>(null);
+  const [view, setView] = useState<{ state: State; text: string } | null>(null);
 
   useEffect(() => {
     if (!mostRecentCapturedAt) return;
-    // Deferred into a microtask rather than called directly at the top of
-    // the effect body — a react-hooks/set-state-in-effect violation
-    // otherwise (same fix `ShapeChart.tsx` already applies).
-    Promise.resolve().then(() => {
-      setText(
-        new Date(mostRecentCapturedAt).toLocaleString(undefined, {
-          hour: '2-digit',
-          minute: '2-digit',
-          second: '2-digit',
-          hour12: false,
-        })
-      );
-    });
-  }, [mostRecentCapturedAt]);
+    const at = new Date(mostRecentCapturedAt);
+    const locale = lang === 'es' ? 'es-CR' : 'en-US';
+    const update = () => {
+      const ageMin = (Date.now() - at.getTime()) / 60_000;
+      const state: State = ageMin > STALE_AFTER_MIN ? 'stale' : ageMin > DELAYED_AFTER_MIN ? 'delayed' : 'live';
+      const time = at.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit', ...(state === 'live' ? { second: '2-digit' } : {}), hour12: false });
+      const when = state === 'stale' ? `${at.toLocaleDateString(locale, { month: 'short', day: 'numeric' })}, ${time}` : time;
+      const key = state === 'stale' ? 'fleet_freshness_stale' : state === 'delayed' ? 'fleet_freshness_delayed' : 'admin_fleet_freshness_label';
+      setView({ state, text: t(lang, key).replace('{time}', when) });
+    };
+    // Deferred into a microtask rather than called directly in the effect body (react-hooks/set-state-in-effect).
+    Promise.resolve().then(update);
+    const timer = window.setInterval(update, 60_000);
+    return () => window.clearInterval(timer);
+  }, [mostRecentCapturedAt, lang]);
 
   if (!mostRecentCapturedAt) return null;
 
-  return <span>{t(lang, 'admin_fleet_freshness_label').replace('{time}', text ?? '—')}</span>;
+  return (
+    <div className={styles.badge} data-state={view?.state ?? 'pending'} role="status">
+      <span className={styles.dot} />
+      <span>{view?.text ?? '—'}</span>
+    </div>
+  );
 }
