@@ -27,6 +27,10 @@ Copy this file to `docs/qa/runs/YYYY-MM-DD-<release>.md` and fill it in. Plan: `
 | 12 Security | | | | |
 | 13 When things go wrong | | | | |
 | 14 Non-technical review | | | | |
+| 15 Attack tests | | | | |
+| 16 Privacy | | | | |
+| 17 Worst case | | | | |
+| 18 Speed | | | | |
 
 ## Findings
 

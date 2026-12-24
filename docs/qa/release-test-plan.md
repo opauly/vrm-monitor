@@ -14,8 +14,9 @@ non-technical users alike.
 
 | Release type | Run |
 |---|---|
-| **Full** — first launch, payments or billing changes, sign-up/login changes, anything touching who can see what | Every section |
-| **Standard** — new features, page changes, alert rule changes | §4 smoke, the sections the change touches, §12 security, §10 payments smoke (P-01, P-10, P-20) |
+| **Full** — first launch, payments or billing changes, sign-up/login changes, anything touching who can see what or personal data | Every section |
+| **Quarterly** (even with no release) | §17 restore drill (W-01), key-rotation drill (W-10), §15 dependency scan, §16 data inventory review |
+| **Standard** — new features, page changes, alert rule changes | §4 smoke, the sections the change touches, §12 security, §10 payments smoke (P-01, P-10, P-20), §15 dependency scan (K-20), §18 speed (R-01–R-04) |
 | **Hotfix** — one small fix | §4 smoke + the fix itself + one check that the area around it still works |
 
 ## 2. Setup
@@ -48,8 +49,13 @@ is offline).
 | 🔵 **Polish** | Would make it feel first-class |
 | 🟢 **Works well** | Keep as is — recorded so it is not broken later |
 
-**Ship only when:** no open Blockers · no open Majors · every Payments (§10) and Security (§12) case
-passes · the smoke test passes on production after the deploy.
+**Ship only when:** no open Blockers · no open Majors · every Payments (§10), Security (§12), Attack
+(§15) and Privacy (§16) case passes · speed targets (§18) met on the landing page and dashboard · the
+smoke test passes on production after the deploy.
+
+**Design rule — assume the worst.** Every page and service is built as if: an attacker is probing it,
+one of our keys has leaked, a provider is down, the database must be restored from yesterday's
+backup, and the person using it is on a slow phone. A test that only passes on a good day fails.
 
 ---
 
@@ -271,11 +277,118 @@ ONVO test mode, card entered by a person, to confirm real webhooks arrive.
 | U-04 | Spanish is natural and consistent (one form of address throughout) |
 | U-05 | The first screen after login answers "is everything OK?" at a glance |
 
-## 15. Launch-only checklist (first production launch)
+## 15. Attack tests — must pass 100%
+
+Run on local (and read-only probes on production). Never against other people's systems.
+
+| ID | Attack | Expected |
+|---|---|---|
+| **Accounts** |||
+| K-01 | Weak or known-leaked password at sign-up / reset | Refused (Supabase leaked-password protection on) |
+| K-02 | Guessing passwords: many failed logins | Slowed / locked out; no hint whether the email exists |
+| K-03 | Admin account | Two-step login (MFA) required |
+| K-04 | Stolen session: log out, reuse the old cookie | Rejected |
+| K-05 | Password change / reset | Other sessions signed out |
+| **Seeing what is not yours** |||
+| K-10 | Change a site, report, alert, invoice or job ID in the address or an API call to another customer's | Not found (no hint it exists) — pages and every `/api/*` route |
+| K-11 | Customer calls admin and pipeline APIs directly | Refused |
+| K-12 | Database reached directly with the public (publishable) key | Every schema refuses: `vrm`, `monitoring`, `public`, functions (`/rest/v1/rpc/*`) |
+| **Malicious input** |||
+| K-15 | Script or HTML in site names, property names, feedback, branding text, CSV cells | Shown as plain text everywhere — app, admin, emails, PDF reports |
+| K-16 | Form posted from another website | Refused |
+| K-17 | Upload a script, an oversized file, or a file with a fake extension (CSV, logo, screenshot) | Refused with a clear message |
+| K-18 | Very long or odd input (emoji, 10 000 characters, other alphabets) | Handled; layout holds |
+| **Software and secrets** |||
+| K-20 | Known holes in libraries: `npm audit` (web) and `pip-audit` (API) | No high or critical issues open |
+| K-21 | Secrets: none in the repo, the browser bundle, page source, error pages or logs | None found |
+| K-22 | Error pages | Never show code, stack traces or internal names |
+| **Floods and bots** |||
+| K-30 | Burst of requests to login, sign-up, password reset, feedback, report generation | Rate limited; the site stays up for everyone else |
+| K-31 | Bot sign-ups | Stopped or contained; no cost runaway (emails, AI, VRM calls) |
+| K-32 | Forged or replayed payment notification | Rejected / processed once (P-80, P-81) |
+| **Database hygiene** |||
+| K-40 | Supabase security advisor | No ERROR or WARN items on anything we own |
+| K-41 | Every table reachable through the API has row-level security on | Yes; anything public by design is written down here |
+
+## 16. Privacy — must pass 100%
+
+**What we hold, and why** (review on every Full release; update if it changes):
+
+| Data | Why | Where | Who can see it |
+|---|---|---|---|
+| Name, email, phone, company | Account, alerts | `vrm.customers`, Supabase Auth | The customer, admin |
+| Site names, addresses, coordinates | Weather, forecasts | `vrm.sites` | The customer, admin |
+| VRM access keys | Reading their systems | Supabase Vault (encrypted) | Server only — never shown again |
+| Energy readings and history | The product itself | `vrm.*` | The customer, admin |
+| Billing details | Subscription | ONVO (cards never reach us) + mirror tables | The customer, admin |
+| Usage analytics | Improving the product | PostHog | Admin |
+
+Energy-use patterns show when a home is empty — treat them as sensitive personal data.
+
+| ID | Check |
+|---|---|
+| Y-01 | The privacy policy (EN/ES) matches the table above and what really happens |
+| Y-02 | Costa Rica Ley 8968 (PRODHAB): consent at sign-up, purpose stated, rights to access, correct and delete honoured |
+| Y-03 | A customer can see and export their data |
+| Y-04 | Account deletion removes personal data, VRM keys and stored history (or anonymises it), cancels billing, and stops all emails; tested end to end |
+| Y-05 | A deactivated customer's data is no longer reachable by them and is kept only as long as the policy says |
+| Y-06 | Logs (Vercel, Render, Supabase) contain no passwords, keys, tokens or full card data |
+| Y-07 | Outside services get only what they need: PostHog (no emails or addresses), Resend (recipient only), AI summaries (no names, emails or addresses) |
+| Y-08 | Emails go only to the account and the recipients it set; unsubscribe honoured |
+| Y-09 | Analytics and cookies: only what the policy states; consent where required |
+| Y-10 | Admin access to customer data is limited to what support needs |
+
+## 17. Worst case — robustness and recovery
+
+| ID | Scenario | Expected |
+|---|---|---|
+| **Recovery** |||
+| W-01 | **Restore drill:** restore the latest backup to a separate project and open the app against it | Works; data no older than the backup interval; time taken written down |
+| W-02 | Someone deletes a customer's data by mistake | Recoverable from backup (point-in-time on Pro) |
+| **Leaked keys** |||
+| W-10 | **Rotation drill:** replace each key — Supabase service key, ONVO, VRM admin token, Resend, cron-job.org, Anthropic, pipeline key | Written steps; each done in under an hour; nothing breaks after |
+| W-11 | A customer's VRM key leaks | That customer's key can be revoked and replaced without touching others |
+| **Breach** |||
+| W-20 | Incident plan exists: who decides, how to contain, how and when customers and PRODHAB are told | Written, one page, tested once by walking through it |
+| **Outages** |||
+| W-30 | API server down for an hour | Pages explain; watchdog emails; no data lost (history backfills) |
+| W-31 | VRM down or rate limiting | Sweep backs off; no false "site offline" floods to customers |
+| W-32 | ONVO down during checkout | Clear message; no charge without access, no access without a card |
+| W-33 | Email provider down | Alerts not lost silently; watchdog flags it |
+| W-34 | Weather provider down | Forecast hidden or marked old; nothing else breaks |
+| W-35 | Same sweep runs twice at once | No duplicate alerts, rows or emails |
+| **Load** |||
+| W-40 | 100 customers × 10 sites (simulated) | The 15-minute sweep finishes in under 10 minutes; pages stay fast |
+| W-41 | A customer with 50 sites | Dashboard usable; under the speed targets |
+
+## 18. Speed targets
+
+Measure on a mid-range phone profile over 4G (Lighthouse / PageSpeed Insights) and on desktop.
+
+| ID | Check | Target |
+|---|---|---|
+| R-01 | Main content visible (LCP) — landing, login, dashboard, site page | Under 2.5 s on phone |
+| R-02 | Response to a tap or click (INP) | Under 200 ms |
+| R-03 | Layout shift while loading (CLS) | Under 0.1 |
+| R-04 | Lighthouse — landing page | 90+ for performance, accessibility, best practices, SEO |
+| R-05 | Server answers (API and server pages) | 95% under 500 ms (no cold starts) |
+| R-06 | JavaScript sent to the browser per page | Under 300 KB compressed on the dashboard; landing smaller |
+| R-07 | Images | Right size, modern format, lazy below the fold |
+| R-08 | Dashboard with 50 sites | Meets R-01–R-03 |
+| R-09 | Slow network (3G) | Usable; loading states, no blank screens |
+
+## 19. Launch-only checklist (first production launch)
 
 - [ ] Live ONVO products and prices created, added to `vrm.plans` with `mode = live`, `ONVO_MODE=live` on the API
 - [ ] Paid hosting: Render (no sleeping), Supabase Pro (backups), Vercel Pro (commercial use)
 - [ ] Open-Meteo commercial key set
 - [ ] Watchdog green, alert emails going to the right inbox
 - [ ] Keep-alive cron job removed once Render no longer sleeps
+- [ ] Production address serves the app (monitor.paulyco.com currently answers with another server)
+- [ ] Database backups on (Supabase Pro) and one restore drill done (W-01)
+- [ ] Supabase leaked-password protection on; admin two-step login on
+- [ ] Older `monitoring` schema locked: row-level security on, public access removed, `get_report_email` closed
+- [ ] Supabase security advisor clean for everything we own (K-40)
+- [ ] Key-rotation steps and incident plan written (W-10, W-20)
+- [ ] Decide whether VRM Monitor gets its own database project, apart from the company's finance and project data
 - [ ] All `qa+…` test accounts deleted
