@@ -174,3 +174,41 @@ def test_alarms_outside_the_window_and_still_active_ones():
     assert scored([days(30, description="Overload L1")]) == []
     active = scored([rec("Low battery", ago_min=30, active=1)])
     assert [e["severity"] for e in active] == ["WARNING"]                           # no CLEARED while it is still going
+
+
+# ── an alarm cleared in VRM's own log counts as cleared (a frozen live value must not keep it open) ──────
+
+def _alt2(raw=2, ts=1000):
+    return {"records": [{"code": "ALT2", "rawValue": raw, "timestamp": ts, "idDataAttribute": 1476, "instance": 512}]}
+
+
+def _log(active, started=1000, cleared=0):
+    return {"records": [{"idDataAttribute": 1476, "instance": 512, "isActive": int(active), "started": started, "cleared": cleared}]}
+
+
+def test_a_live_alarm_with_no_log_record_still_counts():
+    assert check_live_alarms(_alt2())["temp_fault"]["active"]
+    assert check_live_alarms(_alt2(), {"records": []})["temp_fault"]["active"]
+
+
+def test_an_alarm_cleared_in_the_vrm_log_after_the_value_last_changed_is_cleared():
+    # Kame House: the value froze at "Alarm" when it started; the log says it was cleared two days later.
+    assert not check_live_alarms(_alt2(ts=1000), _log(active=False, cleared=170000))["temp_fault"]["active"]
+
+
+def test_an_alarm_still_active_in_the_log_counts():
+    assert check_live_alarms(_alt2(ts=1000), _log(active=True))["temp_fault"]["active"]
+
+
+def test_an_alarm_that_comes_back_after_being_cleared_counts_again():
+    # A newer live value than the clearing: the alarm is back even before the log shows it.
+    assert check_live_alarms(_alt2(ts=200000), _log(active=False, cleared=170000))["temp_fault"]["active"]
+    # A new active record in the log after an older cleared one: the newest record wins.
+    log = {"records": [*_log(active=False, started=1000, cleared=170000)["records"],
+                       {"idDataAttribute": 1476, "instance": 512, "isActive": 1, "started": 180000, "cleared": 0}]}
+    assert check_live_alarms(_alt2(ts=1000), log)["temp_fault"]["active"]
+
+
+def test_the_log_of_another_module_or_battery_does_not_clear_this_one():
+    other = {"records": [{"idDataAttribute": 1476, "instance": 513, "isActive": 0, "started": 1000, "cleared": 170000}]}
+    assert check_live_alarms(_alt2(), other)["temp_fault"]["active"]

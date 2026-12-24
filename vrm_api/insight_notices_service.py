@@ -24,6 +24,7 @@ from database.supabase_client import get_client
 from victron import email_i18n
 from victron import insight_ai
 from victron import insight_notices as rules
+from victron.alerts import OFFLINE_AFTER
 from victron.mailer import MailerError
 from victron.mailer import send as mailer_send
 from victron.vrm_series import DEFAULT_TZ_NAME
@@ -76,6 +77,16 @@ def _enabled_kinds(prefs: dict, customer_id: str) -> set[str]:
 
 
 # ── generating ───────────────────────────────────────────────────────────
+def _offline(snapshot: dict | None, previous: dict | None, now: datetime) -> bool:
+    """A site that has sent nothing for longer than the "site offline" alert allows gets no outlook or forecast notices:
+    a forecast for a system that is switched off or out of contact says nothing useful. They resume on their own with
+    its first fresh reading. A site whose reading time is not known is treated as live."""
+    if snapshot is None and previous is None:
+        return True
+    seen = _parse((snapshot or {}).get("captured_at")) or _parse((previous or {}).get("captured_at"))
+    return seen is not None and now - seen > OFFLINE_AFTER
+
+
 def _site_details(site_ids: list[str]) -> dict[str, dict]:
     """`{site_id: {display_name, latitude, longitude, property_id}}`. `property_id` is left out when the properties SQL has not been run."""
     if not site_ids:
@@ -121,7 +132,8 @@ def run_pass(*, sites: list[dict], fetched: list[tuple[str, dict | None]], previ
     prefs = load_preferences(customer_ids)
     enabled = {c: _enabled_kinds(prefs, c) for c in customer_ids if c in eligible}
     active = [(s, snap if status == "ok" else None) for s, (status, snap) in zip(sites, fetched)
-              if s["customer_id"] in enabled and enabled[s["customer_id"]]]
+              if s["customer_id"] in enabled and enabled[s["customer_id"]]
+              and not _offline(snap if status == "ok" else None, previous_by_site.get(s["site_id"]), now)]
     if not active:
         return summary
 

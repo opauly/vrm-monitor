@@ -306,8 +306,20 @@ def test_a_voltage_far_below_its_own_daytime_normal_is_flagged():
     for _ in range(8):                                                          # learns ~160 V on sunny, producing sweeps
         rows = run(two(160.0, 158.0), list(rows.values()), local=NOON, sun_wm2=700)
     assert rows["charger:0"]["status"] == "ok"
-    rows = run(two(60.0, 158.0, w0=300), list(rows.values()), local=NOON, sun_wm2=700)
+    for _ in range(3):                                                          # up to 45 minutes: could be a shadow
+        rows = run(two(60.0, 158.0, w0=300), list(rows.values()), local=NOON, sun_wm2=700)
+        assert rows["charger:0"]["status"] == "ok"
+    rows = run(two(60.0, 158.0, w0=300), list(rows.values()), local=NOON, sun_wm2=700)  # the fourth reading: an hour
     assert rows["charger:0"]["note"]["code"] == "pv_input_low" and rows["charger:0"]["note"]["params"] == {"v": 60, "typical": 160}
+
+
+def test_a_shadow_that_halves_the_voltage_for_one_or_two_readings_is_not_flagged():
+    rows = {}
+    for _ in range(8):
+        rows = run(two(160.0, 158.0), list(rows.values()), local=NOON, sun_wm2=700)
+    for v in (66.0, 70.0, 160.0, 64.0, 159.0):                                  # dips that pass within 15–30 minutes
+        rows = run(two(v, 158.0, w0=300), list(rows.values()), local=NOON, sun_wm2=700)
+        assert rows["charger:0"]["status"] == "ok"
 
 
 def test_dusk_with_every_charger_low_is_not_a_fault():

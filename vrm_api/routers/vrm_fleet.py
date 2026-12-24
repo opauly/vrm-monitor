@@ -452,7 +452,8 @@ def _fetch_site_snapshot(site: dict, admin_token: str | None, diagnostics_out: d
                 logger.warning("vrm-fleet refresh-snapshots: alarm log unavailable for site %s", site["site_id"])
         snapshot = fetch_live_snapshot(client, id_site, site["site_id"],
                                       tz=site.get("timezone") or DEFAULT_TZ_NAME,
-                                      diagnostics=diagnostics)
+                                      diagnostics=diagnostics,
+                                      alarm_log=(alarm_log_out or {}).get(site["site_id"]))
     except Exception:  # noqa: BLE001
         logger.exception("vrm-fleet refresh-snapshots: unexpected error for site %s", site["site_id"])
         return "failed", None

@@ -214,6 +214,18 @@ def test_a_pass_stores_the_outlook_once_and_nothing_for_a_customer_who_switched_
     assert out["stored"] == 0 and rows == []
 
 
+def test_a_site_that_stopped_reporting_gets_no_outlook_until_it_is_back(monkeypatch):
+    days_ago = (NOW - timedelta(days=2)).isoformat()
+    out, rows = pass_(monkeypatch, snapshot={"soc_pct": 52.0, "captured_at": days_ago})
+    assert out["stored"] == 0 and rows == []
+    # The sweep could not read it this time, and its last known reading is old: still silent.
+    monkeypatch.setattr(svc, "eligible_customer_ids", lambda ids: set(ids))
+    assert svc._offline(None, {"captured_at": days_ago}, NOW) and svc._offline(None, None, NOW)
+    # Back online: a fresh reading brings the outlook back.
+    out, rows = pass_(monkeypatch, snapshot={"soc_pct": 52.0, "captured_at": (NOW - timedelta(minutes=10)).isoformat()})
+    assert out["stored"] == 1
+
+
 def test_the_same_notice_is_not_stored_twice(monkeypatch):
     seen = [{"customer_id": "c1", "kind": "daily_briefing", "dedupe_key": "briefing:s:s1:2026-10-19", "created_at": NOW.isoformat()}]
     out, rows = pass_(monkeypatch, tables={"insight_notices": seen})

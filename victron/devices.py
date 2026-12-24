@@ -76,6 +76,7 @@ PV_SIBLING_MIN_W = 100     # a sibling producing at least this much proves it is
 PV_LOW_RATIO = 0.5          # below half its own usual daytime voltage
 PV_V_HISTORY = 30           # daytime voltage readings kept per charger (about a day and a half of sweeps)
 PV_V_MIN_HISTORY = 6
+PV_LOW_SWEEPS = 4           # a partly low voltage must last about an hour: a passing cloud or a shadow lasts 15–30 minutes
 
 _BATTERY_MAKERS = {"PYLON": "Pylontech"}
 
@@ -297,7 +298,11 @@ def _judge_panels(devices: list[dict], states: dict[str, dict], *, sun_wm2: floa
                               for o in chargers if o["key"] != d["key"])
         if finding and (sunny or healthy_sibling):
             state["pv_lost_sweeps"] = int(state.get("pv_lost_sweeps") or 0) + 1
-            if state["pv_lost_sweeps"] >= 2 or (sunny and healthy_sibling):
+            n = state["pv_lost_sweeps"]
+            # No voltage at all (a burnt connector) is raised fast. A voltage that is only lower than usual is what a shadow
+            # or a passing cloud does to a string for a reading or two, so it must last about an hour first.
+            confirmed = n >= 2 or (sunny and healthy_sibling) if finding[0] == "pv_input_lost" else n >= PV_LOW_SWEEPS
+            if confirmed:
                 out[d["key"]] = {"code": finding[0], "params": finding[1]}
         else:
             state["pv_lost_sweeps"] = 0

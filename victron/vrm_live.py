@@ -207,7 +207,41 @@ def _is_alarm(raw) -> bool:
     return isinstance(raw, (int, float)) and not isinstance(raw, bool) and raw >= ALARM_STATE
 
 
-def check_live_alarms(diagnostics: dict) -> dict[str, dict]:
+def _cleared_in_log(alarm_log: dict | None) -> dict[tuple[int, int], tuple[bool, float]]:
+    """`{(idDataAttribute, instance): (still active, cleared at)}` from VRM's alarm log, newest record per alarm."""
+    recs = (alarm_log or {}).get("records") if isinstance(alarm_log, dict) else None
+    out: dict[tuple[int, int], tuple[bool, float]] = {}
+    newest: dict[tuple[int, int], float] = {}
+    for r in recs if isinstance(recs, list) else []:
+        if not isinstance(r, dict) or r.get("idDataAttribute") is None or r.get("instance") is None:
+            continue
+        key = (int(r["idDataAttribute"]), int(r["instance"]))
+        started = float(r.get("started") or 0)
+        if started >= newest.get(key, float("-inf")):
+            newest[key] = started
+            out[key] = (bool(r.get("isActive")), float(r.get("cleared") or 0))
+    return out
+
+
+def _still_alarmed(rec: dict, log: dict[tuple[int, int], tuple[bool, float]]) -> bool:
+    """A live value in the Alarm state, unless VRM's own alarm log says that alarm was cleared after the value last
+    changed. VRM keeps showing a device's last value when the device stops updating it (Kame House, Dec 2026: a module's
+    low-temperature flag frozen at "Alarm" for days while its alarm log read cleared). An alarm that comes back gets a
+    new active log record or a newer value, and counts again."""
+    if not _is_alarm(rec.get("rawValue")):
+        return False
+    if rec.get("idDataAttribute") is None or rec.get("instance") is None:
+        return True
+    found = log.get((int(rec["idDataAttribute"]), int(rec["instance"])))
+    if found is None:
+        return True
+    active, cleared = found
+    ts = rec.get("timestamp")
+    value_at = float(ts) if isinstance(ts, (int, float)) and not isinstance(ts, bool) else 0.0
+    return active or cleared < value_at
+
+
+def check_live_alarms(diagnostics: dict, alarm_log: dict | None = None) -> dict[str, dict]:
     """Current instantaneous state of every scored alarm/critical-alert
     category, straight from diagnostics' own `rawValue` — see the module
     docstring's "Live alarm/critical-alert detection" section for why this
@@ -222,22 +256,20 @@ def check_live_alarms(diagnostics: dict) -> dict[str, dict]:
     records = diagnostics.get("records", diagnostics) if isinstance(diagnostics, dict) else diagnostics
     if not isinstance(records, list):
         return {}
-    raw_by_code = {r["code"]: r.get("rawValue") for r in records
-                  if isinstance(r, dict) and r.get("code")}
+    by_code: dict[str, list[dict]] = {}
+    for r in records:
+        if isinstance(r, dict) and r.get("code"):
+            by_code.setdefault(r["code"], []).append(r)
+    log = _cleared_in_log(alarm_log)
 
     result: dict[str, dict] = {}
-    for source, (label, codes) in ALARM_CATEGORIES.items():
-        present = [c for c in codes if c in raw_by_code]
-        if not present:
-            continue
-        active = any(_is_alarm(raw_by_code[c]) for c in present)
-        result[source] = {"label": label, "table": "alarm_events", "active": active}
-    for category, (label, codes) in CRITICAL_ALARM_CATEGORIES.items():
-        present = [c for c in codes if c in raw_by_code]
-        if not present:
-            continue
-        active = any(_is_alarm(raw_by_code[c]) for c in present)
-        result[category] = {"label": label, "table": "critical_alerts", "active": active}
+    for table, categories in (("alarm_events", ALARM_CATEGORIES), ("critical_alerts", CRITICAL_ALARM_CATEGORIES)):
+        for key, (label, codes) in categories.items():
+            present = [c for c in codes if c in by_code]
+            if not present:
+                continue
+            active = any(_still_alarmed(r, log) for c in present for r in by_code[c])
+            result[key] = {"label": label, "table": table, "active": active}
     return result
 
 
@@ -314,7 +346,7 @@ def _latest_ts(series: pd.Series):
 
 
 def fetch_live_snapshot(client, id_site, site_id: str, *, tz: str = DEFAULT_TZ_NAME,
-                        diagnostics: dict | None = None) -> dict | None:
+                        diagnostics: dict | None = None, alarm_log: dict | None = None) -> dict | None:
     """One site's most recent reading, or `None` if this installation has
     published nothing usable at all (never raises for that case — a single
     unresponsive site must not stop a fleet-wide refresh; the caller logs
@@ -362,7 +394,7 @@ def fetch_live_snapshot(client, id_site, site_id: str, *, tz: str = DEFAULT_TZ_N
     # owns that (through yesterday, for report/health-score purposes); the
     # live dashboard's own "Active Alarms" is meant to answer nothing more
     # than "is this present in the latest live fetch," full stop.
-    live_alarm_states = check_live_alarms(diagnostics)
+    live_alarm_states = check_live_alarms(diagnostics, alarm_log)   # `alarm_log`: VRM's own log, so an alarm cleared there counts as cleared
     live_alarms = {k: v["active"] for k, v in live_alarm_states.items() if v["table"] == "alarm_events"} or None
     live_critical_alerts = {k: v["active"] for k, v in live_alarm_states.items()
                            if v["table"] == "critical_alerts"} or None
